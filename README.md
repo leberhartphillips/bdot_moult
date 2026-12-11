@@ -22,7 +22,7 @@ after the release has been archived and its DOI resolves.
 
 ## Start here
 
-- **[Read the rendered analysis online](https://leberhartphillips.github.io/bdot_moult/)**:
+- **[Read the rendered analysis online](https://leberhartphillips.github.io/bdot_moult/?v=2026-12-11)**:
   open the complete analysis, figures, equations and R code in your browser.
 - [Commented analysis script](banded_dotterel_moult.qmd): Quarto source with the
   equations, their R implementations, sample definitions, results and diagnostics.
@@ -42,6 +42,10 @@ GitHub Pages publishes the committed HTML whenever it or the publishing workflow
 changes on `main`. After editing the QMD, render it locally and commit both the QMD
 and HTML. The publishing workflow copies the HTML to the website; it does not run
 R or refit models.
+
+GitHub Pages may cache the previous version for up to 10 minutes. When publishing
+a new render, update the date in the online link above so readers reach the new
+page immediately.
 
 For initial setup, choose **GitHub Actions** under **Settings → Pages → Build and
 deployment → Source**. Once this change is merged into `main`, the workflow
