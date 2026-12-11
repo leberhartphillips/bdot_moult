@@ -7,13 +7,23 @@ suppressPackageStartupMessages({
   library(gtable)
 })
 
-output_dir <- file.path("figs", "Figure_S1_for_Word_2026-11-20")
+output_dir <- file.path("figs", "Figure_S1_distinct_observations_2026-11-28")
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+# Use the bundled Lato faces for metrics, PNGs and vector exports.
+sysfonts::font_add("Lato", regular = "assets/fonts/Lato-Regular.ttf",
+                  italic = "assets/fonts/Lato-Italic.ttf")
+previous_showtext_options <- showtext::showtext_opts()
+showtext::showtext_opts(dpi = 600)
+showtext::showtext_auto()
 # Keep font-metric calculations off the default Rplots.pdf device.
 pdf(file = NULL)
+grid.newpage()
 
-dat <- readRDS("data/moult_breeding_KK_data.rds") %>%
+raw <- readRDS("data/moult_breeding_KK_data.rds") %>%
   mutate(rings_comb = as.character(rings_comb_simp))
+source("R/distinct_scored_observations.R")
+dat <- distinct_scored_observations(raw)
+stopifnot(nrow(dat) == 1646L, n_distinct(dat$rings_comb) == 100L)
 
 status_levels <- c("Migrant", "Resident", "Unknown")
 strip_fill <- c(Migrant = "#B22222", Resident = "#2E7D32", Unknown = "#D9D9D9")
@@ -46,7 +56,7 @@ legend_plot <- ggplot(legend_data, aes(x, y)) +
     guide = guide_colourbar(order = 2, barheight = unit(1.1, "inches"),
                             barwidth = unit(0.15, "inches"))
   ) +
-  theme_void(base_family = "sans", base_size = 9) +
+  theme_void(base_family = "Lato", base_size = 9) +
   theme(
     legend.position = "right", legend.box = "vertical",
     legend.box.just = "left", legend.justification = "left",
@@ -105,7 +115,7 @@ make_panel <- function(season_year, bird_sex) {
       title = sprintf("%s from the %s-%s breeding season in Kaikōura",
                       sex_label, season_year, season_year + 1L)
     ) +
-    theme_bw(base_family = "sans", base_size = 9) +
+    theme_bw(base_family = "Lato", base_size = 9) +
     theme(
       legend.position = "none", axis.ticks = element_blank(),
       axis.text.x = element_text(size = 8), axis.title.x = element_text(size = 10),
@@ -129,7 +139,7 @@ make_panel <- function(season_year, bird_sex) {
     ),
     textGrob(
       bird_order$rings_comb, x = 0.5, y = label_y,
-      gp = gpar(fontsize = strip_font_size, fontfamily = "sans",
+      gp = gpar(fontsize = strip_font_size, fontfamily = "Lato",
                 col = unname(strip_text[bird_order$migration_group]))
     )
   )
@@ -162,7 +172,7 @@ for (i in seq_along(panels)) {
   grid.newpage()
   grid.draw(x$grob)
   # Measure the actual strip font rather than the device's default font.
-  pushViewport(viewport(gp = gpar(fontsize = strip_font_size, fontfamily = "sans")))
+  pushViewport(viewport(gp = gpar(fontsize = strip_font_size, fontfamily = "Lato")))
   label_width <- max(convertWidth(stringWidth(x$order$rings_comb), "cm",
                                   valueOnly = TRUE))
   popViewport()
@@ -190,7 +200,7 @@ for (i in seq_along(panels)) {
 
 # A six-page vector copy is convenient for checking all panels together.
 pdf_path <- file.path(output_dir, "Figure_S1_all_six_panels.pdf")
-cairo_pdf(pdf_path, width = page_width, height = page_height, family = "sans",
+cairo_pdf(pdf_path, width = page_width, height = page_height, family = "Lato",
            onefile = TRUE, bg = "white")
 for (x in panels) {
   grid.newpage()
@@ -199,6 +209,10 @@ for (x in panels) {
 dev.off()
 
 write.csv(bind_rows(audit), file.path(output_dir, "export_audit.csv"), row.names = FALSE)
+stopifnot(sum(vapply(panels, function(x) nrow(x$data), integer(1))) == nrow(dat))
+write.csv(dat, file.path(output_dir, "plotted_observations.csv"), row.names = FALSE)
 writeLines(capture.output(sessionInfo()), file.path(output_dir, "R_session_info.txt"))
 dev.off()
+showtext::showtext_auto(FALSE)
+do.call(showtext::showtext_opts, previous_showtext_options)
 cat("Saved six PNGs and the six-page vector PDF to", output_dir, "\n")

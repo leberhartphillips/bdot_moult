@@ -1,19 +1,18 @@
 # Banded dotterel molt study
 
-## Repeatable ornament expression and limited evidence for breeding-related plasticity in molt timing
+## Age class and late reproductive activity predict delayed post-breeding ornamental molt in Banded Dotterels (*Anarhynchus bicinctus*)
 
 Luke Eberhart-Hertel, Bashar Jarayseh, Ailsa McGilvary-Howard, Ted Howard,
-Tony Habraken, Emma M. Williams, Colin F. J. O'Donnell, and Bart Kempenaers
+Tony Habraken, Colin F. J. O'Donnell, Emma M. Williams, and Bart Kempenaers
 
-This repository contains the commented script, data and saved models accompanying
-the revised manuscript. Repeated photographs of marked banded dotterels allow us
-to estimate baseline ornament expression and post-breeding molt midpoint together.
-We compare individual consistency in these components and assess breeding-related
-plasticity by separating among- and within-individual associations in confidently
-after-first-year (AFY) birds. In this study, adult includes both first-year and AFY
-birds.
+This repository contains the commented analysis, data and saved models accompanying
+the *Ornithology* manuscript. Repeated photographs of marked banded dotterels
+allow us to estimate baseline ornament expression and post-breeding molt midpoint
+together. We compare sex, age class and migratory status, then assess
+breeding–molt associations among and within confidently after-first-year (AFY)
+birds. In this study, adult includes both first-year and AFY birds.
 
-For correspondence, contact Luke Eberhart-Hertel: `luke.eberhart@bi.mpg.de`.
+For correspondence, contact Luke Eberhart-Hertel: `luke.eberhart@gmail.com`.
 
 ## Start here
 
@@ -26,8 +25,10 @@ For correspondence, contact Luke Eberhart-Hertel: `luke.eberhart@bi.mpg.de`.
   rendered document.
 
 The HTML includes code folding and a Code menu for viewing the source. Rendering
-uses the eight saved models in `out/`; **it does not refit any model**. The
-model-fitting calls are shown in blocks marked `eval=FALSE` for optional refitting.
+uses the saved state-specific models in `out/common_calendar_2026-11-27/models/`
+and the current AFY breeding models in `out/pooled_afy_2026-12-09/models/`;
+**it does not refit any model**. Model-fitting calls are shown in blocks marked
+`eval=FALSE` for optional refitting.
 
 ### Updating the online analysis
 
@@ -48,17 +49,19 @@ analysis → Run workflow** from the repository's Actions tab. This follows
 | --- | --- |
 | Table 1 | Sex, age-class, migratory-status, season and repeatability results |
 | Table 2 and Figure 4 | Among- and within-individual breeding–molt associations for three breeding-date measures |
-| Table S1 | Sex interactions with the AFY mean and deviation in last observed breeding date, and with migratory status |
+| Table S1 and Figure S3 | Absolute-date AFY associations with and without season adjustment |
+| Archive | Exploratory sex interactions, excluded from the current manuscript |
 | Figures 1–3 | Scoring examples, nonlinear trajectory schematic and state-specific trajectories |
 | Figure S1 | Six panels of raw observations by sex and season, ordered and colour-coded by migratory status |
-| Figure S2 | Approximate power to detect a resident–migrant midpoint difference |
+| Figure S2 | Exploratory comparison of five sibling pairs with alternative pairings |
+| Diagnostic only | Approximate power to detect a resident–migrant midpoint difference; omitted from the manuscript |
 | Supporting summaries | Observer agreement, breeding-date ranges, recorded attempts, first-year breeding records, Fisher's exact tests and final local plumage scores |
 
 The main AFY analysis uses **47 birds across 86 bird-seasons and 1,045 scored
 observations**. Twenty-eight birds contributed repeated AFY seasons. Each breeding
 date is fitted separately. Means and deviations are calculated once per retained
 bird-season, after restricting the sample to confidently AFY observations. The
-models estimate a shared within-individual slope, rather than individual plasticity
+main models use absolute breeding dates and include season as a categorical fixed effect on midpoint (Model B). The sensitivity models omit that fixed season effect (Model C). Each breeding measure is centered on its pooled absolute date across the 86 retained bird-seasons; the same reference is used in every season. Means and deviations use one record per retained AFY bird-season. All models use the same photographic calendar scale across seasons. The models estimate a shared within-individual slope, rather than individual plasticity
 slopes. No covariate effects on the shared transition-steepness parameter are tested.
 
 ## Render from a fresh clone
@@ -82,45 +85,64 @@ styles, scripts and mathematical notation so it can be read without the source
 folders or an internet connection.
 
 A working `cmdstanr` and CmdStan installation is required only for refitting.
-All eight reported models use four chains of 10,000 iterations, with 5,000 warmup
-iterations per chain and the `cmdstanr` backend. The document checks these settings
+The saved fits listed in the document's sampler audit use four chains of 10,000
+iterations, with 5,000 warmup iterations per chain and the `cmdstanr` backend. The document checks these settings
 against the saved fits and reports diagnostics and the render environment.
 
 ## Data, models and helper scripts
 
-Only the inputs and supporting code needed for the reported analyses are included.
-Rendering and refitting start from the supplied analysis-ready `.rds` data. Local
-manuscript drafts, historical preparation files, retired fits and exploratory
-analyses are excluded.
+Rendering and refitting start from the supplied analysis-ready `.rds` data.
+Submission DOCX files and historical preparation files are excluded. The
+November last-breeding reference fit and exploratory interaction fits are kept
+as an audit trail, but they do not supply the current AFY breeding-date results.
 
 - `data/*.rds`: analysis-ready photographic, bird-season and nest data.
 - `data/Scoring - test.xlsx`: original observer-agreement worksheet.
 - The three `Kaikoura_Dotterel_*.xlsx` workbooks listed in the document: nest-visit
   inputs used to count recorded breeding attempts.
 - `R/scoring_validation_correlations.R`: parsing and observer-agreement calculations.
-- `assets/fonts/`: Lato Regular and its SIL Open Font License, included so Figure 4
-  does not depend on a locally installed font. Source: [Google Fonts](https://github.com/google/fonts/tree/main/ofl/lato).
-- `scripts/run_afy_within_individual_breeding_phenology_models.R`: optional refitting
-  and centering checks for the three main AFY models.
-- `scripts/run_afy_sex_last_breeding_interaction_2026-11-18.R`: optional refitting and
-  centering checks for the supplementary AFY sex interaction.
+- `assets/fonts/`: Lato Regular, Lato Italic and their SIL Open Font License,
+  included so figure typography does not depend on locally installed fonts. Source: [Google Fonts](https://github.com/google/fonts/tree/main/ofl/lato).
+- `R/common_calendar_models.R`: shared photographic calendar reference, priors and archived date definitions.
+- `R/pooled_afy_breeding.R`: current AFY sample and pooled absolute-date decomposition.
+- `R/distinct_scored_observations.R`: the distinct scored observations shared by Figures 1b and S1.
+- `scripts/refit_common_calendar_models.R`: fit eleven model structures directly
+  from the supplied data, including exploratory interactions, with the shared
+  photographic calendar scale and absolute breeding dates. Pass a new output
+  directory as its sole argument. It runs sequential models with four parallel
+  chains each and preserves the supplied reference fits.
+- `scripts/refit_afy_pooled_centering.R`: refit the six current AFY models from
+  absolute dates, preserving the November fits. It verifies and skips completed
+  files; pass an optional new output directory for an independent refit.
 - `scripts/export_figure_s1_panels_2026-11-20.R`: regeneration of the six Figure S1
   PNGs and combined PDF.
-- `figs/Figure_S1_for_Word_2026-11-20/`: the six PNG panels displayed in Figure S1.
+- `figs/Figure_S1_distinct_observations_2026-11-28/`: the six PNG panels displayed in Figure S1.
   The export script regenerates these panels and their combined PDF from the data.
 
-The saved models used by the document are:
+The state-specific models and archived interactions are in `out/common_calendar_2026-11-27/models/`. The six current AFY breeding models are in `out/pooled_afy_2026-12-09/models/`. AFY rows below refer to the pooled directory except the archived interaction rows:
 
-| File in `out/` | Model |
+| File | Model |
 | --- | --- |
-| `sex_mod_.rds` | Sex and season |
-| `sex_age_class_mod_2.rds` | Sex, age class and season |
-| `sex_migratory_status_mod_.rds` | Sex, migratory status and season |
-| `sex_first_breed_within_individual_afy_mod_.rds` | AFY first observed breeding date |
-| `sex_last_nest_within_individual_afy_mod_.rds` | AFY last nest date |
-| `sex_last_breed_within_individual_afy_mod_.rds` | AFY last observed breeding date |
-| `afy_sex_last_breeding_interaction_2026-11-18/model.rds` | AFY sex-by-mean and sex-by-deviation interactions |
-| `sex_migratory_interaction_mod_.rds` | Sex-by-migratory-status interaction |
+| `sex.rds` | Sex and season |
+| `age.rds` | Sex, age class and season |
+| `migration.rds` | Sex, migratory status and season |
+| `afy_first.rds` | Pooled-centered first observed breeding date, with season adjustment |
+| `afy_nest.rds` | Pooled-centered last nest date, with season adjustment |
+| `afy_last.rds` | Pooled-centered last observed breeding date, with season adjustment |
+| `afy_last.rds` in `out/common_calendar_2026-11-27/models/` | November reference fit for the archived AFY sex interaction |
+| `afy_sex_interaction.rds` | Archived AFY sex-by-mean and sex-by-deviation interactions |
+| `migration_interaction.rds` | Archived sex-by-migratory-status interaction |
+| `afy_first_no_season.rds` | First-date sensitivity without season adjustment |
+| `afy_nest_no_season.rds` | Last-nest sensitivity without season adjustment |
+| `afy_last_no_season.rds` | Last-date sensitivity without season adjustment |
+
+The current six AFY fits use pooled absolute breeding dates. They retain the same
+1,045 observations, 47 birds and 86 bird-seasons as the November AFY fits. They
+were refitted because moving the predictor reference also changes where the
+midpoint-intercept prior applies. Earlier fits remain locally; only the
+last-breeding reference needed for the archived interaction is published here.
+The pooled references and annual breeding-date means are recorded in
+`out/pooled_afy_2026-12-09/centering_audit.csv`.
 
 Each saved model contains `fitted_model` (a `brmsfit`) and its analysis `data`.
 AFY models also retain the predictor, photograph-date scaling reference and
@@ -128,24 +150,15 @@ midpoint-to-days conversion. See the document's reproducibility section for the
 complete input manifest, fitting calls, seeds and guidance for applying the
 approach to another system.
 
-## Plot corrections still pending
+## Figure exports
 
-This repository preserves the fitted models and the numerical analyses. The
-following plotting corrections remain to be completed before final submission:
+The common calendar-date inverses are used in Figures 1 and 3, with Figure 3 predictions referring to 2021–2022. Figure 1b, Figure 2 and Figure 3 exports are stored in `figs/common_calendar_2026-11-27/`; pooled AFY Figure 4 and Figure S3 exports are stored in `figs/pooled_afy_2026-12-09/`. Figures 1b and S1 plot the same 1,646 distinct scored observations used in the sex-specific model, from 100 birds across 204 bird-seasons. The 2,285 raw records remain unchanged. Records sharing bird, date, score, sex and season contribute one plotted observation, while different scores on the same date remain separate.
 
-- Correct calendar-date back-transformations in Figures 1 and 3 and use a consistent
-  reference season for Figure 3.
-- Reconcile the 2,285 raw records currently supplied to plotting layers with the
-  1,646 distinct scored observations used in the full sex-specific model.
-- Update Figure 2's illustrative midpoint and steepness values to the current
-  posterior medians and revise its caption accordingly.
-
-The same limitations are identified beside the relevant figures in the analysis.
-Two generated filenames retain earlier numbering:
-`figs/Figure5_afy_components_revision3.pdf` and its PNG show the current Figure 4,
-and `figs/FigS3.pdf` shows the current Figure S2. These names do not denote
-additional manuscript figures. Figure S1 already has consistent panel widths and
-both legends.
+Figure 2 uses the current sex-model midpoint and steepness medians, with its
+original hypothetical baseline. The manuscript's Figure 3 artwork adds panel
+letters and rufous-band schematics to the model-derived plot regenerated here.
+Figure S1 has consistent panel widths and both legends. Use the pooled AFY
+Figure 4 and Figure S3 paths above for the current breeding-date results.
 
 ## AI use
 
