@@ -1,10 +1,10 @@
 ---
-title: "Repeatable ornament expression and limited evidence for breeding-related plasticity in molt timing"
-date: "November 22, 2026"
+title: "Age class and late reproductive activity predict delayed post-breeding ornamental molt in Banded Dotterels (Anarhynchus bicinctus)"
+date: "December 11, 2026"
 author:
  - name: Luke Eberhart-Hertel
    orcid: 0000-0001-7311-6088
-   email: luke.eberhart@bi.mpg.de
+   email: luke.eberhart@gmail.com
    url: https://www.bi.mpg.de/person/115852/2867
    affiliations:
      - ref: bk
@@ -20,10 +20,10 @@ author:
  - name: Tony Habraken
    affiliations:
      - ref: th
- - name: Emma Williams
+ - name: Colin F. J. O'Donnell
    affiliations:
      - ref: ew
- - name: Colin O'Donnell
+ - name: Emma M. Williams
    affiliations:
      - ref: ew
  - name: Bart Kempenaers
@@ -37,10 +37,10 @@ affiliations:
    number: 2
    name: Kaikoura Banded Dotterel Project, Kaikoura, New Zealand
  - id: th
-   number: 2
+   number: 3
    name: Port Waikato Banded Dotterel Project, Port Waikato, New Zealand
  - id: ew
-   number: 3
+   number: 4
    name: Department of Conservation, Christchurch, New Zealand
 format:
   html:
@@ -92,7 +92,8 @@ packages_required_in_project <- c(
   "knitr",
   "systemfonts",
   "sysfonts",
-  "showtext"
+  "showtext",
+  "ragg"
 )
 
 optional_packages_for_refitting <- c("cmdstanr")
@@ -118,11 +119,17 @@ invisible(lapply(
 ```
 
 ```{r, message=FALSE, results='hide', warning=FALSE, include=FALSE}
+# Register both faces explicitly so exports use Lato on any machine.
+register_lato <- function() {
+  sysfonts::font_add("Lato", regular = here("assets/fonts/Lato-Regular.ttf"),
+                    italic = here("assets/fonts/Lato-Italic.ttf"))
+}
+register_lato()
 # define the plotting theme to be used in subsequent ggplots
 luke_theme <-
   theme_bw() +
   theme(
-    text = element_text(family = "sans"),
+    text = element_text(family = "Lato"),
     legend.title = element_text(size = 10),
     legend.text = element_text(size = 8),
     axis.title.x = element_text(size = 10),
@@ -169,20 +176,19 @@ Rendering reads the completed model objects in `out/`. **No model is fitted when
 |---|---|
 | Table 1 | [Sex, age class, migratory status, season and repeatability](#table-1) |
 | Table 2 | [AFY among- and within-individual breeding–molt models](#afy-breeding-models) |
-| Table S1 | [Sex-by-breeding-date and sex-by-migratory-status interactions](#supplementary-interactions) |
+| Table S1 and Figure S3 | [Absolute-date sensitivity with and without season adjustment](#absolute-date-sensitivity) |
 | Figure 1 | [Scoring scheme](#figure-1a) and [raw observations and example trajectories](#figure-1b) |
 | Figure 2 | [Nonlinear trajectory schematic](#figure-2) |
 | Figure 3 | [State-specific trajectories and posterior distributions](#figure-3) |
 | Figure 4 | [AFY slope estimates](#figure-4) |
 | Figure S1 | [Six sex- and season-specific observation panels](#figure-s1) |
-| Figure S2 | [Approximate power analysis](#migration-power) |
+| Figure S2 | [Exploratory sibling comparison](#sibling-comparison) |
 | Breeding-date ranges and final local scores | [Recorded breeding dates](#breeding-date-records) and [last local photographs](#last-local-photographs) |
 
-::: {.callout-note title="Plot updates remain pending"}
-The saved fits and numerical results are retained. Calendar-date back-transformations in Figures 1 and 3, reconciliation of raw plotting records with the distinct observations used for fitting, and replacement of Figure 2's illustrative parameters with current posterior medians remain pending. The plotting code and limitations are identified beside the relevant figures. Figure S1 uses the completed panels with consistent widths and both legends.
-:::
-
 ## Data import and sample summary
+
+The state-specific and AFY models use one photographic calendar-date scale across seasons. The exploratory sibling fit uses season-centered photographic dates. The main AFY models use absolute breeding dates and retain season effects on midpoint (Model B). A comparison without season effects (Model C) assesses absolute covariation that can also include shared annual changes.
+
 
 We used repeated photographs from an individually marked breeding population at Kaikōura to assess variation in baseline rufous-band expression and the timing of its post-breeding replacement. The photographic dataset spans the 2021–2022, 2022–2023 and 2023–2024 breeding seasons. We linked photographs to breeding records and, where available, age class and migratory status. The following summaries distinguish raw photographic records from the distinct scored observations used in fitting.
 
@@ -196,25 +202,30 @@ dat_breeding <-
     rings_comb = rings_comb_simp
   )
 
-# Use one season-specific centering/scaling rule throughout the qmd so
-# t0 and k remain comparable across model subsets.
-date_scaling_ref <- dat_breeding %>%
-  distinct(score, date_J, rings_comb, sex, season) %>%
-  drop_na(score, date_J, sex, rings_comb, season) %>%
-  group_by(season) %>%
-  summarise(
-    date_J_mean_ref = mean(date_J, na.rm = TRUE),
-    date_J_sd_ref = sd(date_J, na.rm = TRUE),
-    .groups = "drop"
-  )
-
+# Fixed calendar reference shared by every model and subset.
+source(here("R/common_calendar_models.R"))
+source(here("R/pooled_afy_breeding.R"))
+photo_lookup <- photo_calendar_lookup(dat_breeding)
+source(here("R/distinct_scored_observations.R"))
+scored_plot_data <- distinct_scored_observations(dat_breeding)
+stopifnot(nrow(scored_plot_data) == 1646L,
+          n_distinct(scored_plot_data$rings_comb) == 100L)
+date_scaling_ref <- tibble(
+  season = unique(dat_breeding$season),
+  date_J_mean_ref = photo_date_center,
+  date_J_sd_ref = photo_date_scale
+)
 add_reference_date_scaling <- function(data, date_col = "date_J") {
-  data %>%
-    left_join(date_scaling_ref, by = "season") %>%
-    mutate(
-      date_J_scaled = (.data[[date_col]] - date_J_mean_ref) / date_J_sd_ref
-    )
+  stopifnot(date_col == "date_J")
+  add_common_photo_scale(data, photo_lookup)
 }
+figure_output_dir <- here("figs/common_calendar_2026-11-27")
+dir.create(figure_output_dir, recursive = TRUE, showWarnings = FALSE)
+pooled_model_dir <- "out/pooled_afy_2026-12-09"
+pooled_figure_output_dir <- here("figs/pooled_afy_2026-12-09")
+dir.create(pooled_figure_output_dir, recursive = TRUE, showWarnings = FALSE)
+pooled_fit_path <- function(name) file.path(pooled_model_dir, "models", paste0(name, ".rds"))
+
 ```
 
 For all analyses below, `rings_comb` is the simplified individual identifier (`rings_comb_simp`), while the original raw notation is retained as `rings_comb_raw`. This collapses duplicated raw codes such as `RBLY`/`RBLY_F`, `RBYG`/`RBYG_F`, and `RRYY`/`RRYY_F` to the same biological individual.
@@ -300,7 +311,7 @@ dat_breeding %>%
 ```
 
 ### Table of scored photos
-The table below retains the raw photographic records. For fitting, we collapse records with identical bird, date, score, sex and season values, then remove missing values required by the model. Different scores on the same date are not automatically collapsed. The full sex-specific model contains 1,646 distinct scored observations, whereas the existing raw-data plotting layers contain 2,285 records. Reconciliation of those plotting layers is deferred.
+The table below retains the 2,285 raw photographic records. For fitting, we collapse records with identical bird, date, score, sex and season values, then remove missing values required by the model. Different scores on the same date are not automatically collapsed. Figures 1b and S1 plot the same 1,646 distinct scored observations used in the full sex-specific model. These are scored observations, rather than a count of unique photographs.
 
 #### Variable definitions
 
@@ -364,10 +375,7 @@ dat_breeding %>%
 
 ### Figure 1a — example photos and scoring scheme {#figure-1a}
 
-The manuscript's Figure 1a uses a static photo montage to show the field images
-and the 1-7 scoring scheme used for the rufous breast band. The asset is kept
-in `figs/` so the Quarto document can render the same panel without relying on
-files outside the repository.
+The photographs show three stages of rufous-band replacement in two marked birds and illustrate the 1–7 scoring scheme.
 
 ```{r, echo=FALSE}
 knitr::include_graphics(here("figs/fig1a.png"))
@@ -411,11 +419,11 @@ cat("```r\n", paste(readLines(here("R/scoring_validation_correlations.R")),
 
 **Figure S1.** Raw scored observations by sex and breeding season. Each row represents a color-marked bird and each point a scored observation. Within each panel, migrants appear at the top, residents in the middle and birds of unknown migratory status at the bottom. Band-combination strips are red, green and grey, respectively. Point fill indicates moult score, ranging from 1 (no rufous band) to 7 (a complete, sharply defined rufous band). Both legends appear beside each panel. Week 07 corresponds to mid-February. The date of a bird's last photograph does not identify its departure date.
 
-The six panels below are the completed exports used in the manuscript. They share fixed panel, identifier-strip and legend widths. The script retains the current raw photographic records. It does not implement the deferred reconciliation of plotting records with model observations.
+The six panels below plot the 1,646 distinct scored observations used in the sex-specific model. They share fixed panel, identifier-strip and legend widths. Repeated records with identical model keys contribute a single plotted observation. Different scores recorded on the same date remain separate observations.
 
 ```{r figure-s1-completed-panels, echo=TRUE, out.width='100%'}
 s1_files <- file.path(
-  "figs", "Figure_S1_for_Word_2026-11-20",
+  "figs", "Figure_S1_distinct_observations_2026-11-28",
   paste0("Figure_S1_", rep(c("2021-2022", "2022-2023", "2023-2024"), each = 2),
          "_", rep(c("females", "males"), 3), ".png")
 )
@@ -440,7 +448,7 @@ cat("```r\n", paste(readLines(here("scripts/export_figure_s1_panels_2026-11-20.R
 
 We compared sex, age class and migratory status as predictors of baseline ornament expression and molt midpoint (Table 1). Males were expected to express higher rufous-band scores. Shared parental care provided a basis for expecting broadly similar timing constraints between sexes, although equal participation does not establish equal reproductive costs. Earlier replacement in first-year birds could reflect age-related differences in feather wear or reproductive schedules. Departure could also constrain the schedules of migrants. These mechanisms were not measured directly.
 
-The AFY models address a separate question about breeding-related plasticity (Table 2). Do birds with later average breeding schedules also molt later, and does the same bird shift its molt in seasons when it breeds later than usual? We examined first observed breeding date, last nest date and last observed breeding date separately. The age-class difference in midpoint and the limited linked breeding records for first-year birds motivated restricting these comparisons to confidently AFY bird-seasons. The supplementary models assess sex differences in the among- and within-individual last-breeding-date associations and in the resident–migrant contrast (Table S1).
+The AFY models address a separate question about breeding-related plasticity (Table 2). Do birds with later average breeding schedules also molt later, and does the same bird shift its molt in seasons when it breeds later than usual? We examined first observed breeding date, last nest date and last observed breeding date separately. The age-class difference in midpoint and the limited linked breeding records for first-year birds motivated restricting these comparisons to confidently AFY bird-seasons.
 
 ## Nonlinear hierarchical model {#model-equations}
 
@@ -459,7 +467,7 @@ $$
 \left(1-\frac{1}{1+\exp[-k(z_{ist}-t_{0,is})]}\right). \qquad\text{(2)}
 $$
 
-Here, $z_{ist}$ is the photographic date, centered and divided by its standard deviation within season. We use $z$ for photographic date and $x$ below for breeding date to distinguish the two predictors. Expected scores decline from $\beta_{is}$ towards 1. The positive parameter $k$ controls transition steepness. Photographic coverage within individuals was insufficient to estimate covariate effects on $k$, so every model retains one shared steepness parameter. The Gaussian likelihood describes variation around the trajectory and does not impose hard bounds of 1 and 7 on observations or predictions.
+Here, $z_{ist}$ is the photographic date standardized with one calendar reference across all seasons for the state-specific and AFY models. The exploratory sibling fit uses a season-centered date scale. We use $z$ for photographic date and $x$ below for breeding date to distinguish the two predictors. Expected scores decline from $\beta_{is}$ towards 1. The positive parameter $k$ controls transition steepness. Photographic coverage within individuals was insufficient to estimate covariate effects on $k$, so every model retains one shared steepness parameter. The Gaussian likelihood describes variation around the trajectory and does not impose hard bounds of 1 and 7 on observations or predictions.
 
 The R expression is the same as equation (2), with `baseline` representing $\beta$:
 
@@ -486,7 +494,7 @@ t_{0,is}=\alpha^{(t_0)}+
  u_i^{(t_0)}+v_{is}^{(t_0)}. \qquad\text{(4)}
 $$
 
-The design vectors $\mathbf{X}$ contain the fixed effects specified for each parameter. All models include sex for baseline and midpoint, and season for midpoint. The age-class and migration models add the corresponding state to both parameters. The AFY models add breeding-date components to midpoint only. We estimated a correlation between the individual deviations in baseline and midpoint:
+The design vectors $\mathbf{X}$ contain the fixed effects specified for each parameter. All models include sex for baseline and midpoint. The main models include season for midpoint. The AFY sensitivity models omit it. The age-class and migration models add the corresponding state to both parameters. The AFY models add breeding-date components to midpoint only. We estimated a correlation between the individual deviations in baseline and midpoint:
 
 $$
 \rho_{\beta,t_0}=\operatorname{cor}
@@ -524,9 +532,9 @@ $$
 \bar{x}_i=\frac{1}{n_i}\sum_{s\in S_i}x_{is}. \qquad\text{(7)}
 $$
 
-Here, $x_{is}$ is the stored season-centered breeding date in days, $S_i$ is the set of retained AFY seasons for bird $i$, and $n_i$ is its number of retained seasons. We calculated means after restricting the sample to confidently AFY bird-seasons, using one date per bird-season. Photographs do not receive separate weights in the calculation of a bird's mean. The original seasonal centering is retained. We did not recalculate seasonal means within the AFY subset.
+Here, $x_{is}$ is an absolute breeding date in days since 1 July, minus the pooled mean absolute date for that breeding measure across the 86 retained AFY bird-seasons. The same pooled reference is used for every season. The set $S_i$ contains the retained AFY seasons for bird $i$, and $n_i$ is the number of retained seasons for that bird. We calculated means after restricting the sample to confidently AFY bird-seasons, using one date per bird-season. Photographs do not receive separate weights in either the pooled reference or a bird's mean.
 
-The among-individual coefficient $\gamma_B$ compares birds with different average breeding schedules. The within-individual coefficient $\gamma_W$ describes the common association between a bird's seasonal deviation and its midpoint. It does not estimate a separate response slope for each bird. Birds with one AFY season have a zero deviation and contribute to the among-individual comparison. Annual variation is accounted for through both the season-centered breeding dates and the fixed season effects on midpoint.
+The among-individual coefficient $\gamma_B$ compares birds with different average breeding dates. The within-individual coefficient $\gamma_W$ describes the common association between a bird's seasonal deviation and its midpoint. It does not estimate a separate response slope for each bird. Birds with one AFY season have a zero deviation and contribute to the among-individual comparison. Model B retains categorical season effects on midpoint, so its slopes account for shared annual differences. Model C uses identical breeding predictors but omits those season effects, allowing shared annual shifts to contribute to the breeding–molt association.
 
 The [AFY implementation](#afy-breeding-models) shows the complete construction of `breeding_mean_i`, `breeding_dev_is` and the corresponding `brms` formula. The contrast $\gamma_B-\gamma_W$ is calculated within each posterior draw. Comparing the two slopes directly avoids inferring a difference merely because one credible interval excludes zero and the other includes it.
 
@@ -547,7 +555,7 @@ $$
 D=\frac{4d}{(\beta-1)k},
 $$
 
-where $d$ is the conversion from standardized date units to days. The reported contrasts and derived days per score use the observation-weighted mean of the original seasonal date standard deviations in the corresponding model sample. Calendar midpoints in Table 1 instead use each season's own mean and standard deviation. The AFY fits retain their reporting conversion as `midpoint_days_conversion`.
+where $d=56.0822667760343$ days is the same fixed photographic-date scaling constant for every model. Calendar midpoints are $137.841318170484+d\,t_0$ on the July-1 day scale. Midpoint contrasts and breeding slopes are multiplied by $d$, calendar steepness is $k/d$, and midpoint random-effect SDs are multiplied by $d$. The saved fits retain these references and their reporting conversion.
 
 ```{r parameter-summary-equations-in-r, eval=FALSE}
 post <- posterior::as_draws_df(sex_mod$fitted_model)
@@ -566,22 +574,45 @@ female_days_per_score <- 4 * d /
 
 ### Date transformations and interpretation
 
-The input `date_J` was generated as `as.numeric(format(date + 181, "%j"))` to span the austral breeding season. It is not literally the number of days since 1 July. `date_J_scaled` uses the original full sex-model reference mean and SD within each season, including in restricted samples. The breeding predictors ending in `_snum` are centered within season but remain in days. Their mean and deviation coefficients therefore represent standardized midpoint change per one-day breeding-date change before conversion to days.
+The input variable `date_J` was generated as `as.numeric(format(date + 181, "%j"))`. We use it as a matching key, not as days since 1 July. We recover calendar dates from the original date field, calculate days since 1 July of each season, and use
 
-The calendar-date plotting inverses in Figures 1 and 3 still require the deferred correction. Their current labels should not be used to reconstruct the season-specific calendar estimates in Table 1.
+$$
+z_{ist}=\frac{D_{ist}-137.841318170484}{56.0822667760343}.
+$$
+
+Here $D_{ist}=1$ on 1 July. The same date therefore has the same position on the time axis in each season. The photograph-date center and scale are fixed across all models. Shared $k$ consequently represents the same calendar-day steepness in all seasons. Categorical season effects separately estimate annual midpoint differences.
+
+The AFY samples and predictors are constructed from absolute breeding dates. For each measure, the pooled reference is the mean of one date per retained bird-season, rather than a mean weighted by the number of photographs. Subtracting that reference across all seasons preserves annual breeding-date differences.
+
+The helper below records the date conversion, priors and absolute-date decomposition used by both the fitting script and this document.
+
+```{r common-calendar-helper-source, echo=FALSE, results="asis"}
+knitr::asis_output(paste0("```r\n", paste(readLines(here("R/common_calendar_models.R")), collapse = "\n"), "\n```"))
+```
 
 ### Figure 2 — schematic of the nonlinear model {#figure-2}
 ```{r}
 #| code-fold: true
 #| code-summary: "Show code of an example parameterizing the non-linear model"
 
+register_lato()
+figure2_showtext_options <- showtext::showtext_opts()
+showtext::showtext_opts(dpi = 300)
+showtext::showtext_auto()
+
 # Draw a schematic version of the nonlinear curve used in all models.
-# The values of beta, t0, and k are chosen for illustration only.
+# Keep the hypothetical baseline and use the current reference-sex/season
+# midpoint and shared steepness from the sex-specific model.
 
 # Set the schematic parameters.
 baseline <- 6
-k <- 3.31
-t0 <- 1.45
+figure2_model <- readRDS(here(common_fit_path("sex")))
+stopifnot(levels(figure2_model$data$sex)[1] == "F",
+          levels(figure2_model$data$season)[1] == "2021")
+figure2_draws <- posterior::as_draws_df(figure2_model$fitted_model)
+k <- median(figure2_draws$b_k_Intercept)
+t0 <- median(figure2_draws$b_t0_Intercept)
+rm(figure2_model, figure2_draws)
 
 # Define the expected trajectory from the nonlinear model.
 moult_mu <- function(x, baseline, k, t0) {
@@ -602,8 +633,8 @@ y_t0 <- moult_mu(t0, baseline = baseline, k = k, t0 = t0)
 # The slope at t0 determines the tangent line used to illustrate k.
 slope_t0 <- -(baseline - 1) * k / 4
 angle_k <- atan(slope_t0) * 180 / pi
-
-y_k <- 7
+# Keep the diagonal label above the baseline guide without clipping.
+y_k <- 7.05
 x_k <- t0 + (y_k - y_t0) / slope_t0
 ```
 
@@ -617,7 +648,7 @@ fig1 <-
     data = data.frame(x = min(df$x), y = baseline),
     aes(x = x, y = y - 0.1),
     label = "baseline (<span style='font-style:italic;'>β</span>)",
-    family = "sans", size = 3,
+    family = "Lato", size = 3,
     hjust = 0, vjust = -0.6,
     fill = NA, label.color = NA
   ) +
@@ -625,9 +656,9 @@ fig1 <-
   geom_point(aes(x = t0, y = y_t0), size = 2) +
   annotate(
     "text", size = 3,
-    family = "sans",
+    family = "Lato",
     x = t0, y = min(df$mu),
-    label = as.expression(bquote("molt midpoint" ~ "(" * italic(t)[0] * ")" == .(round(t0, 2)))),
+    label = as.expression(bquote("molt midpoint" ~ "(" * italic(t)[0] * ")" == .(formatC(t0, format = "f", digits = 2)))),
     parse = FALSE,
     hjust = 1, vjust = 1.5, angle = 270
   ) +
@@ -641,9 +672,9 @@ fig1 <-
   } +
   annotate(
     "text", size = 3,
-    family = "sans",
+    family = "Lato",
     x = x_k, y = y_k,
-    label = as.expression(bquote("transition steepness (" * italic(k) * ") = " * .(round(k, 2)))),
+    label = as.expression(bquote("molt rate ( " * italic(k) * ") = " * .(round(k, 2)))),
     hjust = 0.5,
     vjust = -0.5,
     angle = angle_k + 5
@@ -652,34 +683,38 @@ fig1 <-
   geom_point(aes(x = t0, y = y_t0), size = 5, shape = 21, fill = "white", color = "black") +
   geom_point(aes(x = -0.5, y = 6), size = 5, shape = 23, fill = "white", color = "black") +
   labs(
-    x = "Scaled date (mean-centered Julian date)",
+    x = "Standardized photographic date",
     y = "Rufous band score"
   ) +
   coord_cartesian(ylim = c(1, 8)) +
   theme_minimal() +
   scale_y_continuous(limits = c(1, 8), breaks = c(1:7)) +
   theme(
-    text = element_text(family = "sans"),
+    text = element_text(family = "Lato"),
     panel.grid.minor = element_blank(),
     axis.text = element_text(color = "grey30")
   )
 
 fig1
-ggsave(here("figs", "Figure2_schematic_revision3.png"), plot = fig1,
+ggsave(file.path(figure_output_dir, "Figure2_schematic.png"), plot = fig1,
        width = 5, height = 5, dpi = 300, bg = "white")
+ggsave(file.path(figure_output_dir, "Figure2_schematic.pdf"), plot = fig1,
+       width = 5, height = 5, device = cairo_pdf)
+showtext::showtext_auto(FALSE)
+do.call(showtext::showtext_opts, figure2_showtext_options)
 ```
 
 ```{r, eval=FALSE, echo=FALSE}
 ggsave(
   fig1,
   filename = "fig1_schematic_plot.pdf",
-  path = here("figs/"),
+  path = figure_output_dir,
   device = cairo_pdf,
   width = 5, height = 5
 )
 ```
 
-The schematic uses illustrative values $\beta=6$, $t_0=1.45$ and $k=3.31$ on the standardized date scale. They are not the current sex-model posterior medians. Replacing midpoint and steepness with the latest medians is deferred.
+The schematic retains a hypothetical baseline of $\beta=6$ and uses the current sex-model posterior median midpoint for females in 2021–2022 ($t_0=$ `r sprintf("%.2f", t0)`) and shared steepness ($k=$ `r sprintf("%.2f", k)`). Midpoint and steepness are expressed on the common standardized photographic-date scale.
 
 ### Shared priors
 
@@ -701,7 +736,7 @@ moult_priors <- c(
   # that intercept and are therefore centered at zero.
   prior(normal(0, 1), nlpar = "baseline", class = "b"),
 
-  # The inflection point is estimated on the season-standardized date
+  # The inflection point is estimated on the common calendar-date
   # scale, so both the intercept and predictor effects are centered at zero.
   prior(normal(0, 0.5), nlpar = "t0", class = "b", coef = "Intercept"),
   prior(normal(0, 0.5), nlpar = "t0", class = "b"),
@@ -770,7 +805,7 @@ fit_mod_sex <- brm(
 
 ```{r, echo=FALSE, eval=FALSE}
 saveRDS(list(fitted_model = fit_mod_sex, data = dat_sex_mod),
-        file = here("out/sex_mod_.rds"))
+        file = here("out/common_calendar_2026-11-27/models/sex.rds"))
 ```
 
 ### Breeding-date records and descriptive coverage {#breeding-date-records}
@@ -1020,7 +1055,6 @@ fit_mod_sex_age_class <- brm(
   iter = 10000,
   warmup = 5000,
   backend = "cmdstanr",
-  save_pars = save_pars(all = TRUE),
   seed = 123
 )
 ```
@@ -1028,7 +1062,7 @@ fit_mod_sex_age_class <- brm(
 ```{r, echo=FALSE, eval=FALSE}
 saveRDS(list(fitted_model = fit_mod_sex_age_class,
              data = dat_age_class_mod),
-        file = here("out/sex_age_class_mod_2.rds"))
+        file = here("out/common_calendar_2026-11-27/models/age.rds"))
 ```
 
 ### Analysis: Migratory Strategy model
@@ -1084,12 +1118,12 @@ fit_mod_sex_migratory_status <- brm(
 ```{r, echo=FALSE, eval=FALSE}
 saveRDS(list(fitted_model = fit_mod_sex_migratory_status,
              data = dat_migratory_status_mod),
-        file = here("out/sex_migratory_status_mod_.rds"))
+        file = here("out/common_calendar_2026-11-27/models/migration.rds"))
 ```
 
 ## Results
 
-Baseline ornament expression was more repeatable across seasons than molt midpoint. First-year birds reached midpoint earlier than AFY birds, while sex and migratory status showed no clear midpoint differences. The AFY breeding–molt models found positive associations with late breeding dates among birds, but no clear corresponding associations within the same individuals. The following tables summarize the saved posterior draws. The code for extracting coefficients, converting units and calculating contrasts is available beside each result.
+Baseline ornament expression was more repeatable across seasons than molt midpoint. First-year birds reached midpoint earlier than AFY birds, while sex and migratory status showed no clear midpoint differences. The AFY breeding–molt models found positive associations with late breeding dates among birds, but no clear corresponding associations within the same individuals.
 
 ```{r results-helpers, echo=TRUE, results="hide"}
 #| code-summary: "Show posterior summaries, date conversions and table functions"
@@ -1111,9 +1145,9 @@ format_numeric_interval <- function(summary_tbl, digits = 2) {
   )
 }
 
-# Convert shifted Julian dates back to the month-day labels used in the text tables.
+# Convert July-1 calendar days to month-day labels for the text tables.
 shifted_julian_to_date <- function(x, origin_year = 2021) {
-  as.Date(x - 182, origin = paste0(origin_year, "-01-01"))
+  as.Date(paste0(origin_year, "-07-01")) + x - 1
 }
 
 format_shifted_julian_interval <- function(summary_tbl, digits = 2, origin_year = 2021) {
@@ -1154,32 +1188,14 @@ summary_row <- function(parameter, type, parameter_group, draws,
   )
 }
 
-# Recover the season-weighted centering/scaling constants used to back-transform t0.
+# Recover the common calendar-date reference stored with every current model.
 weighted_date_scaling <- function(data, date_col = "date_J") {
-  if (all(c("date_J_mean_ref", "date_J_sd_ref") %in% names(data))) {
-    date_stats <- data %>%
-      group_by(season) %>%
-      summarise(
-        mean_value = first(date_J_mean_ref),
-        sd_value = first(date_J_sd_ref),
-        n = dplyr::n(),
-        .groups = "drop"
-      )
-  } else {
-    date_stats <- data %>%
-      group_by(season) %>%
-      summarise(
-        mean_value = mean(.data[[date_col]], na.rm = TRUE),
-        sd_value = sd(.data[[date_col]], na.rm = TRUE),
-        n = dplyr::n(),
-        .groups = "drop"
-      )
-  }
-
-  tibble(
-    weighted_mean = weighted.mean(date_stats$mean_value, w = date_stats$n, na.rm = TRUE),
-    weighted_sd = weighted.mean(date_stats$sd_value, w = date_stats$n, na.rm = TRUE)
-  )
+  stopifnot(all(c("photo_day", "date_J_mean_ref", "date_J_sd_ref") %in% names(data)),
+            n_distinct(data$date_J_mean_ref) == 1L,
+            n_distinct(data$date_J_sd_ref) == 1L,
+            max(abs(data$date_J_scaled - (data$photo_day - photo_date_center) /
+                      photo_date_scale)) < 1e-11)
+  tibble(weighted_mean = photo_date_center, weighted_sd = photo_date_scale)
 }
 
 find_posterior_draw_col <- function(post, patterns, description) {
@@ -1527,11 +1543,11 @@ display_consolidated_table <- function(tbl) {
         grepl("^Sex contrast in derived days per score at midpoint", parameter) ~
           "Sex effect (males – females; days·score⁻¹)",
         parameter == "Between-year repeatability of alternate plumage" ~
-          "Between-year repeatability of β",
+          "Between-season repeatability of β",
         parameter == "Within-year repeatability of alternate plumage" ~
           "Within-year repeatability of β",
         parameter == "Between-year repeatability of pre-basic moult mid-point date" ~
-          "Between-year repeatability of t0",
+          "Between-season repeatability of t0",
         parameter == "Within-year repeatability of pre-basic moult mid-point date" ~
           "Within-year repeatability of t0",
         parameter == "Between-individual variance in baseline plumage score" ~
@@ -1572,7 +1588,7 @@ display_consolidated_table <- function(tbl) {
     gt::cols_label(
       posterior_median = "Posterior median",
       credible_interval = "[95% CrI]",
-      n_ind = gt::html("N<sub>ind</sub>"),
+      n_ind = "N",
       model = "Model"
     ) %>%
     gt::cols_align(
@@ -1612,9 +1628,9 @@ display_consolidated_table <- function(tbl) {
 
 ```{r results-load-models, echo=TRUE}
 # Load each saved model once so the visible chunks can stay short and readable.
-sex_mod <- readRDS(here("out/sex_mod_.rds"))
-sex_age_class_mod <- readRDS(here("out/sex_age_class_mod_2.rds"))
-sex_migratory_status_mod <- readRDS(here("out/sex_migratory_status_mod_.rds"))
+sex_mod <- readRDS(here("out/common_calendar_2026-11-27/models/sex.rds"))
+sex_age_class_mod <- readRDS(here("out/common_calendar_2026-11-27/models/age.rds"))
+sex_migratory_status_mod <- readRDS(here("out/common_calendar_2026-11-27/models/migration.rds"))
 
 results_models <- list(
   "Sex + season moult model" = sex_mod,
@@ -1649,7 +1665,7 @@ We use the sex model as the main reference because it uses the full dataset. It 
 # Start from the saved posterior draws so this chunk reproduces the reported table without refitting.
 sex_post <- as_draws_df(sex_mod$fitted_model)
 
-# Use season-weighted centering/scaling constants to convert the model's t0 estimate back to days.
+# Use the common calendar-date reference to convert t0 back to days.
 date_scale <- weighted_date_scaling(sex_mod$data)
 mean_date_sd <- date_scale$weighted_sd
 mean_date_mean <- date_scale$weighted_mean
@@ -1852,7 +1868,7 @@ display_result_table(sex_migratory_status_mod_summary_table)
 ```
 
 ### Table 1 {#table-1}
-State-specific, season and repeatability results. Values are posterior medians and 95% credible intervals. Variance components remain on the fitted parameter scales. Derived days per score depend on baseline and the shared $k$ and do not test state-specific variation in steepness.
+State-specific, season and repeatability results. Values are posterior medians and 95% credible intervals. Variance components remain on the fitted parameter scales.
 
 ```{r results-consolidated-table, echo=TRUE}
 # Assemble the final table in the same reporting order used in the manuscript text.
@@ -1867,8 +1883,6 @@ sex_t0_parameters <- c(
 )
 
 sex_remaining_parameters <- c(
-  "Derived days per score at midpoint (days·score⁻¹), females (reference)",
-  "Sex contrast in derived days per score at midpoint (days·score⁻¹): males − females",
   "Between-year repeatability of alternate plumage",
   "Between-year repeatability of pre-basic moult mid-point date",
   "Baseline minus midpoint repeatability",
@@ -1893,6 +1907,7 @@ grand_summary_table <- bind_rows(
 )
 
 display_consolidated_table(grand_summary_table)
+write.csv(grand_summary_table, here(common_model_dir, "table1.csv"), row.names = FALSE)
 ```
 
 ```{r results-export-table, eval=FALSE, echo=FALSE}
@@ -1915,50 +1930,19 @@ write_xlsx(
 
 ### Results: Breeding schedules and molt midpoint {#afy-breeding-models}
 
-The three main breeding–molt models are restricted to confidently after-first-year (AFY)
-bird-seasons. They contain 1,045 scored observations from 47 after-first-year birds across
-86 bird-seasons. Twenty-eight birds contributed repeated seasons, including
-17 with two and 11 with three. We calculated each bird's mean breeding date
-and seasonal deviation from one record per retained bird-season after the
-AFY restriction. The breeding dates retain their original centering within
-season. Both components predict molt midpoint, while baseline retains sex
-and random effects. The models use the same priors, shared transition
-steepness and four chains of 10,000 iterations (5,000 warmup) as the main
-models. They estimate a common within-individual slope, not individual
-reaction-norm slopes. Single-season birds have a zero within-individual
-deviation and contribute to the among-individual comparison.
+The three main breeding–molt models use absolute breeding dates and retain season as a categorical fixed effect on midpoint (Model B). They contain 1,045 scored observations from 47 confidently after-first-year birds across 86 bird-seasons. Twenty-eight birds contributed repeated seasons, including 17 with two and 11 with three. We calculate each bird's mean breeding date and seasonal deviation from one record per retained bird-season after the AFY restriction. Both components predict molt midpoint, while baseline retains sex and random effects. The models use the shared priors and steepness parameter and four chains of 10,000 iterations (5,000 warmup). They estimate a common within-individual slope, rather than individual reaction-norm slopes. Single-season birds have a zero deviation and contribute to the among-individual comparison.
 
 #### R implementation of equations (6) and (7)
 
-The common complete-case sample requires all three breeding-date predictors. Each predictor is then fitted separately. The code below follows the existing fitting script and retains its data filtering, factor levels, priors and random effects.
+The common complete-case sample requires all three absolute breeding dates. Each predictor is fitted in a separate model. The fitted means and deviations are calculated from the absolute dates, without seasonal centering.
 
 ```{r afy-data-construction}
-predictors <- c("first_breeding_date_J_snum", "last_nest_first_obs_J_snum",
-                "last_breeding_date_J_snum")
-dat_afy <- dat_breeding %>%
-  filter(age_class == "AFY") %>%
-  select(score, date_J, rings_comb, sex, season, age_class, age_class_source,
-         all_of(predictors)) %>% distinct() %>%
-  add_reference_date_scaling() %>%
-  drop_na(score, date_J, sex, rings_comb, season, all_of(predictors)) %>%
-  mutate(across(c(rings_comb, sex, season, age_class, age_class_source),
-                ~ if (is.factor(.x)) droplevels(.x) else factor(.x))) %>%
-  as.data.frame()
-bird_seasons <- distinct(dat_afy, rings_comb, season)
+dat_afy <- pooled_afy_sample(dat_breeding, photo_lookup)
 
-build_afy_dataset <- function(predictor) {
-  phenology <- dat_afy %>%
-    select(rings_comb, season, all_of(predictor)) %>% distinct()
-  stopifnot(nrow(phenology) == nrow(bird_seasons))
-  phenology <- phenology %>% group_by(rings_comb) %>%
-    mutate(n_phenology_seasons = n(),
-           breeding_mean_i = mean(.data[[predictor]]),
-           breeding_dev_is = .data[[predictor]] - breeding_mean_i) %>% ungroup()
-  checks <- phenology %>% group_by(rings_comb) %>%
-    summarise(mean_deviation = mean(breeding_dev_is), .groups = "drop")
-  stopifnot(max(abs(checks$mean_deviation)) < 1e-10)
-  dat_afy %>% left_join(phenology, by = c("rings_comb", "season", predictor)) %>%
-    as.data.frame()
+build_afy_dataset <- function(key) {
+  phenology <- pooled_breeding_records(dat_afy, key)
+  stopifnot(nrow(phenology) == 86L, n_distinct(phenology$rings_comb) == 47L)
+  attach_absolute_breeding(dat_afy, phenology)
 }
 
 afy_formula <- bf(
@@ -1972,27 +1956,25 @@ afy_formula <- bf(
 
 ```{r afy-optional-fit, eval=FALSE}
 # Fit each predictor separately with the same priors defined above.
-# Use seeds 261, 262 and 263 for first date, last nest and last date, respectively.
-dat_afy_last <- build_afy_dataset("last_breeding_date_J_snum")
+# The completed pooled-centered B fits used seeds 202612091, 202612092 and 202612093.
+dat_afy_last <- build_afy_dataset("last")
 fit_afy_last <- brm(
   formula = afy_formula, data = dat_afy_last,
   family = gaussian(), prior = moult_priors,
   chains = 4, cores = 4, iter = 10000, warmup = 5000,
-  backend = "cmdstanr", seed = 263,
+  backend = "cmdstanr", seed = 202612093,
   control = list(adapt_delta = 0.999, max_treedepth = 15)
 )
-# The existing script fits all three predictors and saves the reporting scale,
-# model data and session information alongside each completed fit.
-# Run it manually only when a full refit is intended:
-# source(here("scripts/run_afy_within_individual_breeding_phenology_models.R"))
+# Repeat separately for first date and last nest date, using their own datasets.
+
 ```
 
 ```{r afy-results-load-and-summarise, echo=TRUE, results="hide"}
 afy_specs <- tibble::tribble(
   ~label, ~path,
-  "First observed breeding date", "sex_first_breed_within_individual_afy_mod_.rds",
-  "Last nest date", "sex_last_nest_within_individual_afy_mod_.rds",
-  "Last observed breeding date", "sex_last_breed_within_individual_afy_mod_.rds"
+  "First observed breeding date", "pooled_afy_2026-12-09/models/afy_first.rds",
+  "Last nest date", "pooled_afy_2026-12-09/models/afy_nest.rds",
+  "Last observed breeding date", "pooled_afy_2026-12-09/models/afy_last.rds"
 )
 afy_models <- setNames(lapply(afy_specs$path, function(x) readRDS(here("out", x))),
                        afy_specs$label)
@@ -2003,7 +1985,18 @@ afy_summary <- bind_rows(lapply(names(afy_models), function(label_i) {
             nrow(distinct(model_i$data, rings_comb, season)) == 86,
             all(model_i$data$age_class == "AFY"))
   rebuilt_i <- build_afy_dataset(model_i$predictor)
-  stopifnot(isTRUE(all.equal(model_i$data, rebuilt_i)))
+  required_columns <- c("score", "date_J", "rings_comb", "sex", "season",
+                        "age_class", "date_J_scaled", "breeding_mean_i", "breeding_dev_is")
+  for (column_i in required_columns) {
+    a <- model_i$data[[column_i]]
+    b <- rebuilt_i[[column_i]]
+    if (is.factor(a)) {
+      stopifnot(identical(levels(a), levels(b)))
+      a <- as.character(a)
+      b <- as.character(b)
+    }
+    stopifnot(isTRUE(all.equal(a, b, tolerance = 1e-10)))
+  }
   draws_i <- as_draws_df(model_i$fitted_model)
   sd_days_i <- model_i$midpoint_days_conversion
   among_i <- draws_i$b_t0_breeding_mean_i * sd_days_i
@@ -2018,14 +2011,13 @@ afy_summary <- bind_rows(lapply(names(afy_models), function(label_i) {
         mutate(predictor = label_i, component = component_i)
     }))
 }))
-write.csv(afy_summary, here("out", "revision3_afy_table2.csv"), row.names = FALSE)
+write.csv(afy_summary, here(pooled_model_dir, "table2.csv"), row.names = FALSE)
 ```
 
 **Table 2.** Among- and within-individual associations between breeding schedules and molt midpoint in after-first-year birds.
 Values are days of midpoint delay per one-day breeding-date delay.
 Among minus within is calculated from paired posterior draws and directly
-compares the two slopes. The last nest date combines estimated laying dates
-and first observations, as defined in the manuscript Methods.
+compares the two slopes. The main models use absolute breeding dates and retain categorical season effects on midpoint. The last nest date combines estimated laying dates and first observations.
 
 ```{r afy-table2, echo=TRUE}
 afy_table2 <- afy_summary %>%
@@ -2050,60 +2042,32 @@ afy_diagnostics$n_divergent <- vapply(afy_models, function(model_i) {
   sum(np$Value[np$Parameter == "divergent__"])
 }, numeric(1))
 afy_diagnostics %>% knitr::kable()
-write.csv(afy_diagnostics, here("out", "revision3_afy_diagnostics.csv"), row.names = FALSE)
+write.csv(afy_diagnostics, here(pooled_model_dir, "afy_diagnostics.csv"), row.names = FALSE)
 ```
 
 
 ## Figures
-The manuscript's Figure 1 is reproduced as two components in this
-document: the static photo montage and scoring panel above (`Figure 1a`) and
-the code-generated overview panel below (`Figure 1b`).
 
 ### Figure 1b — raw data overview {#figure-1b}
 
 ```{r}
 #| code-fold: true
 #| code-summary: "Show code for Figure 1b"
+# Explicit font files prevent device-dependent substitution of the original Lato.
+sysfonts::font_add("Lato", regular = here("assets/fonts/Lato-Regular.ttf"),
+                   italic = here("assets/fonts/Lato-Italic.ttf"))
+figure1b_showtext_options <- showtext::showtext_opts()
+showtext::showtext_opts(dpi = 300)
+showtext::showtext_auto()
 breeding_data_all <- readRDS(here("data/breeding_KK_data.rds"))
 
 #### breeding histograms
-# 1) Get per-season centering/scaling constants from the ORIGINAL (unscaled) shifted-Julian variables
-stats <- breeding_data_all %>%
-  group_by(season) %>%
-  summarise(
-    mu_last  = mean(last_breeding_date_J, na.rm = TRUE),
-    sd_last  = sd(last_breeding_date_J,  na.rm = TRUE),
-    mu_first = mean(first_breeding_date_J, na.rm = TRUE),
-    sd_first = sd(first_breeding_date_J,  na.rm = TRUE),
-    .groups = "drop"
-  )
-
-# 2) Join constants, invert transform, then convert shifted-Julian (1 = Jul 1) to a common calendar date
-ref_start <- as.Date("2001-07-01")  # any non-leap year works well
-
+ref_start <- as.Date("2001-07-01")
 out_dates <- dat_breeding %>%
-  distinct(rings_comb, season,
-           last_breeding_date_J_snum,
-           first_breeding_date_J_snum) %>%
-  drop_na() %>%
-  left_join(stats, by = "season") %>%
-  mutate(
-    # If _snum is CENTER-ONLY (scale = 0): x = centered + mean
-    last_J  = last_breeding_date_J_snum  + mu_last,
-    first_J = first_breeding_date_J_snum + mu_first,
-
-    # Convert shifted-Julian to a common calendar date (same year for all seasons)
-    last_date_common  = ref_start + round(last_J  - 1),
-    first_date_common = ref_start + round(first_J - 1),
-
-    # Optional: month-day labels (often what you want for plotting)
-    last_md  = format(last_date_common,  "%b-%d"),
-    first_md = format(first_date_common, "%b-%d")
-  ) %>%
-  select(rings_comb, season,
-         last_J, first_J,
-         last_date_common, first_date_common,
-         last_md, first_md)
+  distinct(rings_comb, season, last_date_breeding_final, first_date_breeding_final) %>%
+  drop_na(last_date_breeding_final, first_date_breeding_final) %>%
+  mutate(last_date_common = ref_start + calendar_day(last_date_breeding_final, season) - 1,
+         first_date_common = ref_start + calendar_day(first_date_breeding_final, season) - 1)
 
 out_dates_long <- out_dates %>%
   select(rings_comb, season, last_date_common, first_date_common) %>%
@@ -2127,7 +2091,7 @@ nesting_hist <-
   geom_histogram(binwidth = 7, position = "identity", alpha = 0.55, colour = NA) +
   theme_minimal() +
   theme(
-    text = element_text(family = "sans"),
+    text = element_text(family = "Lato"),
     axis.title.x = element_blank(),
     axis.text.x = element_blank(),
     axis.title.y = element_blank(),
@@ -2152,7 +2116,7 @@ nesting_hist <-
     y = 15,
     label = "First\nbreeding\ndates",
     fontface = "italic",
-    family = "sans",
+    family = "Lato",
     size = 3,
     hjust = 0.5,
     vjust = 0,
@@ -2164,7 +2128,7 @@ nesting_hist <-
     y = 15,
     label = "Last\nbreeding\ndates",
     fontface = "italic",
-    family = "sans",
+    family = "Lato",
     size = 3,
     hjust = 0.5,
     vjust = 0,
@@ -2176,7 +2140,7 @@ nesting_hist <-
     y = 20,
     label = "20",
     fontface = "italic",
-    family = "sans",
+    family = "Lato",
     size = 3,
     hjust = 0.5,
     vjust = 0,
@@ -2188,7 +2152,7 @@ nesting_hist <-
     y = 10,
     label = "10",
     fontface = "italic",
-    family = "sans",
+    family = "Lato",
     size = 3,
     hjust = 0.5,
     vjust = 0,
@@ -2200,7 +2164,7 @@ nesting_hist <-
     y = 0,
     label = "0",
     fontface = "italic",
-    family = "sans",
+    family = "Lato",
     size = 3,
     hjust = 0.5,
     vjust = 0,
@@ -2208,40 +2172,26 @@ nesting_hist <-
   )
 
 #### raw data and example individual trajectories
+# Verify exact equality of the plotted and fitted observation keys.
+plot_keys <- c("score", "date_J", "rings_comb", "sex", "season")
+stopifnot(nrow(scored_plot_data) == nrow(sex_mod$data),
+          nrow(anti_join(scored_plot_data, sex_mod$data, by = plot_keys)) == 0L,
+          nrow(anti_join(sex_mod$data, scored_plot_data, by = plot_keys)) == 0L)
+
 nests_data <- readRDS(here("data/nests_KK_data.rds"))
 
-dates_for_plot <-
-  data.frame(date_ = as.Date(c(as.Date("2021-07-01"):as.Date("2022-06-30"))),
-             date_J = c(1:365))
+dates_for_plot <- photo_lookup %>%
+  transmute(season, date_J, date_ = as.Date("2021-07-01") + photo_day - 1)
 
-# 1) Build a clean prediction grid for the two individuals across dates and seasons
+# Predict the two example birds on the common calendar scale.
 newdata_ind <- tidyr::expand_grid(
-  date_J_scaled = seq(
-    from = min(sex_mod$data$date_J_scaled),
-    to   = max(sex_mod$data$date_J_scaled),
-    length.out = max(sex_mod$data$date_J) - min(sex_mod$data$date_J) + 1
-  ),
+  photo_day = seq(floor(min(sex_mod$data$photo_day)), ceiling(max(sex_mod$data$photo_day))),
   rings_comb = c("RRGO", "RGGL"),
-  season     = levels(sex_mod$data$season)   # e.g., c("2021","2022","2023")
+  season = levels(sex_mod$data$season)
 ) %>%
-  # assign sex per individual from your observed data (safer than expanding sex)
-  left_join(
-    sex_mod$data %>%
-      distinct(rings_comb, sex) %>%
-      filter(rings_comb %in% c("RRGO", "RGGL")),
-    by = "rings_comb"
-  ) %>%
-  # if you want Julian date (unscaled) + calendar date for plotting, join your helper tables
-  left_join(
-    data.frame(
-      date_J = seq(min(sex_mod$data$date_J), max(sex_mod$data$date_J), length.out =
-                     max(sex_mod$data$date_J) - min(sex_mod$data$date_J) + 1),
-      date_J_scaled = seq(min(sex_mod$data$date_J_scaled), max(sex_mod$data$date_J_scaled), length.out =
-                            max(sex_mod$data$date_J) - min(sex_mod$data$date_J) + 1)
-    ),
-    by = "date_J_scaled"
-  ) %>%
-  left_join(dates_for_plot, by = "date_J")
+  left_join(sex_mod$data %>% distinct(rings_comb, sex), by = "rings_comb") %>%
+  mutate(date_J_scaled = (photo_day - photo_date_center) / photo_date_scale,
+         date_ = as.Date("2021-07-01") + photo_day - 1)
 
 # 2) Extract expected-value draws (includes group-level effects by default)
 epred_draws_ind <- add_epred_draws(
@@ -2253,8 +2203,9 @@ epred_draws_ind <- add_epred_draws(
 photo_data <-
   dat_breeding %>%
   filter(filename %in% c("IMG_0053.JPG", "IMG_0117.JPG", "IMG_0146.JPG", "IMG_0722.JPG", "IMG_2065.JPG", "IMG_0411.JPG")) %>%
-  select(rings_comb, sex, migratory_status, age_at_banding, age, score, date_J, date) %>%
-  left_join(., dates_for_plot, by = "date_J") %>%
+  select(rings_comb, sex, migratory_status, age_at_banding, age, score, season, date_J, date) %>%
+  mutate(season = as.character(season)) %>%
+  left_join(dates_for_plot, by = c("season", "date_J")) %>%
   mutate(score = as.numeric(score))
 
 found_dates_all <-
@@ -2280,8 +2231,9 @@ sex_score_plot <-
   geom_rect(aes(xmin = min(found_dates_all_$date_), xmax = max(found_dates_all_$date_),
                 ymin = -Inf, ymax = Inf),
             fill = "grey70", alpha = 0.2) +  # adjust fill and alpha as needed +
-  geom_jitter(data = dat_breeding %>%
-                left_join(., dates_for_plot, by = "date_J") %>%
+  geom_jitter(data = scored_plot_data %>%
+                mutate(season = as.character(season)) %>%
+  left_join(dates_for_plot, by = c("season", "date_J")) %>%
                 mutate(score = as.numeric(score)) %>%
                 filter(!is.na(sex)),
               aes(x = date_, y = score), fill = "black",
@@ -2292,8 +2244,9 @@ sex_score_plot <-
                          (rings_comb == "RRGO" & season == 2022)),
             aes(x = date_, y = .epred, color = sex,
                 group = interaction(rings_comb, .draw, season)), alpha = 0.1) +
-  geom_point(data = dat_breeding %>%
-                left_join(., dates_for_plot, by = "date_J") %>%
+  geom_point(data = scored_plot_data %>%
+                mutate(season = as.character(season)) %>%
+  left_join(dates_for_plot, by = c("season", "date_J")) %>%
                 mutate(score = as.numeric(score)) %>%
                 filter(!is.na(sex)) %>%
                 filter((rings_comb == "RGGL" & season == 2023) |
@@ -2311,7 +2264,7 @@ sex_score_plot <-
              shape = 25, color = "white", size = 4, stroke = 1) +
   theme_minimal() +
   theme(legend.position = "none",
-        text = element_text(family = "sans"),
+        text = element_text(family = "Lato"),
         axis.ticks = element_blank(),
         axis.title.y = element_text(size = 11, colour = "black"),
         axis.text.y = element_text(size = 9, colour = "grey30"),
@@ -2340,7 +2293,7 @@ sex_score_plot <-
          y = 0.5,
          label = "Nest initiation period",
          fontface = "italic",
-         family = "sans",
+         family = "Lato",
          size = 3,  # adjust size as needed
          hjust = 0.5,
          vjust = 0, colour = "grey40") +
@@ -2355,19 +2308,31 @@ fig2 <-
   (nesting_hist / sex_score_plot) +
    plot_layout(heights = c(1, 3)) & theme(plot.margin = margin(5.5, 5.5, 0, 0))
 
+stopifnot(nrow(sex_score_plot$layers[[2]]$data) == 1646L)
+write.csv(scored_plot_data, file.path(figure_output_dir, "Figure1b_plotted_observations.csv"),
+          row.names = FALSE)
 fig2
+ggsave(file.path(figure_output_dir, "Figure1b_raw_data.png"), fig2,
+       width = 5, height = 5, dpi = 300, bg = "white")
+ggsave(file.path(figure_output_dir, "Figure1b_raw_data.pdf"), fig2,
+       width = 5, height = 5, device = cairo_pdf)
+showtext::showtext_auto(FALSE)
+do.call(showtext::showtext_opts, figure1b_showtext_options)
 ```
 
 ```{r, eval=FALSE, echo=FALSE}
 ggsave(fig2,
        filename = "fig2_raw_data_plot_.pdf",
-       path = here("figs/"),
+       path = figure_output_dir,
        device = cairo_pdf,
        width = 5, height = 5)
 ```
 
+Figures 1b and S1 use the same 1,646 distinct scored observations. The larger symbols in Figure 1b identify the six example photographs, rather than additional observations in the background layer.
+
 ### Figure 3 — state-specific molt trajectories {#figure-3}
-This figure reproduces the manuscript's state-dependent summary of the sex,
+
+The figure summarizes the sex,
 age-class, and migratory-strategy models. The left column shows population-level
 predicted molt trajectories, while the middle and right columns show the
 state-specific posteriors for molt midpoint (`t0`) and the baseline rufous-band
@@ -2380,6 +2345,10 @@ score (`β`).
 #| fig-height: 11
 #| fig-dpi: 300
 #| out-width: "8in"
+register_lato()
+figure3_showtext_options <- showtext::showtext_opts()
+showtext::showtext_opts(dpi = 300)
+showtext::showtext_auto()
 combined_origin <- as.Date("2021-07-01")
 combined_curve_limits <- c(as.Date("2021-07-20"), as.Date("2022-05-04"))
 combined_curve_breaks <- seq(
@@ -2412,22 +2381,10 @@ combined_jday_to_label <- function(x) {
 }
 
 make_plot_date_lookup <- function(model_obj) {
-  dat_plot <- model_obj$data
-  n_dates <- max(dat_plot$date_J) - min(dat_plot$date_J) + 1
-
-  tibble(
-    date_J = seq(
-      from = min(dat_plot$date_J),
-      to = max(dat_plot$date_J),
-      length.out = n_dates
-    ),
-    date_J_scaled = seq(
-      from = min(dat_plot$date_J_scaled),
-      to = max(dat_plot$date_J_scaled),
-      length.out = n_dates
-    )
-  ) %>%
-    mutate(date_ = combined_origin + round(date_J - 1))
+  days <- seq(floor(min(model_obj$data$photo_day)), ceiling(max(model_obj$data$photo_day)))
+  tibble(photo_day = days,
+         date_J_scaled = (days - photo_date_center) / photo_date_scale,
+         date_ = combined_origin + days - 1)
 }
 
 make_population_predictions <- function(model_obj, state_grid) {
@@ -2437,7 +2394,7 @@ make_population_predictions <- function(model_obj, state_grid) {
     date_J_scaled = date_lookup$date_J_scaled,
     state_grid
   ) %>%
-    mutate(rings_comb = NA, season = NA) %>%
+    mutate(rings_comb = NA, season = levels(model_obj$data$season)[1]) %>%
     left_join(date_lookup, by = "date_J_scaled")
 
   fitted_vals <- fitted(
@@ -2460,7 +2417,7 @@ make_individual_predictions <- function(model_obj, id_cols, ndraws = 50) {
 
   newdata <- tidyr::crossing(
     date_J_scaled = date_lookup$date_J_scaled,
-    model_obj$data %>% distinct(across(all_of(id_cols)))
+    model_obj$data %>% filter(season == levels(model_obj$data$season)[1]) %>% distinct(across(all_of(id_cols)))
   )
 
   add_epred_draws(
@@ -2474,7 +2431,7 @@ make_individual_predictions <- function(model_obj, id_cols, ndraws = 50) {
 curve_panel_theme <- function(show_x = FALSE, bottom_margin = 5.5) {
   theme(
     legend.position = "none",
-    text = element_text(family = "sans"),
+    text = element_text(family = "Lato"),
     plot.title = element_text(size = 10, colour = "grey30", face = "italic"),
     axis.ticks = element_blank(),
     axis.title.y = element_text(size = 11, colour = "black"),
@@ -2514,7 +2471,7 @@ posterior_panel_theme <- function(show_x = FALSE, bottom_margin = 0) {
       },
       panel.grid.major = element_line(color = "grey80", linewidth = 0.1),
       panel.grid.minor = element_blank(),
-      text = element_text(family = "sans"),
+      text = element_text(family = "Lato"),
       plot.margin = margin(0, 5.5, bottom_margin, 10)
     )
 }
@@ -2570,7 +2527,7 @@ make_halfeye_plot <- function(draws_tbl,
       },
       axis.title.x =
         if (x_title_font == "ggtext") {
-          ggtext::element_markdown(family = "sans")
+          ggtext::element_markdown(family = "Lato")
         } else if (x_title_font == "normal") {
           element_text(size = 11, colour = "grey40")
         } else if (x_title_font == "none") {
@@ -2627,7 +2584,7 @@ make_sex_dodged_baseline_plot <- function(draws_tbl,
       },
       axis.title.x =
         if (x_title_font == "ggtext") {
-          ggtext::element_markdown(family = "sans")
+          ggtext::element_markdown(family = "Lato")
         } else if (x_title_font == "normal") {
           element_text(size = 11, colour = "grey40")
         } else if (x_title_font == "none") {
@@ -3065,20 +3022,22 @@ bottom_row
 ```{r, echo=FALSE, include=FALSE}
 ggsave(
   plot = bottom_row,
-  filename = "fig3.pdf",
-  path = here("figs/"),
+  filename = "Figure3_state_specific.pdf",
+  path = figure_output_dir,
   device = cairo_pdf,
   width = 10,
   height = 8
 )
+ggsave(file.path(figure_output_dir, "Figure3_state_specific.png"), bottom_row,
+       width = 10, height = 8, dpi = 300, bg = "white")
+showtext::showtext_auto(FALSE)
+do.call(showtext::showtext_opts, figure3_showtext_options)
 ```
 
 
-**Figure 3.** State-specific molt trajectories. (a) Predicted post-breeding molt schedules from the sex, age-class and migratory-status models. Ribbons show 95% credible intervals for population trajectories, and faint lines show selected posterior draws for individual bird-seasons. Gray shading denotes the nest-observation period. The posterior distributions describe (b) molt midpoint and (c) baseline expression. Age-class and migration midpoint distributions use females as the reference sex. Panel (c) shows baseline distributions separately for females and males. White symbols indicate posterior medians, and black bars show 50%, 80% and 95% credible intervals.
+**Figure 3.** State-specific molt trajectories. The left column shows predicted post-breeding molt schedules from the sex, age-class and migratory-status models. Ribbons show 95% credible intervals for population trajectories, and faint lines show selected posterior draws for individual bird-seasons. Gray shading denotes the nest-observation period. The middle and right columns show posterior distributions of molt midpoint and baseline expression, respectively. Age-class and migration midpoint distributions use females as the reference sex. Baseline distributions are shown separately for females and males. White symbols indicate posterior medians, and black bars show 50%, 80% and 95% credible intervals. Population trajectories, individual bird-season curves and midpoint distributions refer to 2021–2022.
 
-::: {.callout-note title="Calendar predictions in Figure 3"}
-The existing plotting code uses pooled date-scaling constants and a separate interpolation for the curves. The manuscript caption's intended 2021–2022 reference-season statement will apply after the deferred correction. It does not yet describe the displayed calendar predictions. Numerical results should be taken from the season-specific Table 1 summaries.
-:::
+Population and individual trajectories and midpoint distributions in Figure 3 use the 2021–2022 reference season. Predictions use the same inverse calendar transformation as Table 1. Baseline predictions retain the corresponding sex and state references.
 
 ### Figure 4 — AFY breeding–molt associations {#figure-4}
 
@@ -3086,7 +3045,7 @@ The existing plotting code uses pooled date-scaling constants and a separate int
 # Use the bundled, openly licensed font so the figure is portable.
 lato_regular <- here("assets/fonts/Lato-Regular.ttf")
 stopifnot(file.exists(lato_regular))
-sysfonts::font_add("Lato", regular = lato_regular)
+register_lato()
 figure4_previous_showtext_options <- showtext::showtext_opts()
 showtext::showtext_opts(dpi = 300)
 showtext::showtext_auto()
@@ -3117,9 +3076,9 @@ afy_figure <- ggplot(afy_plot_data, aes(x = median, y = predictor,
         axis.ticks = element_blank(),
         axis.text = element_text(size = 9, colour = "grey30"))
 afy_figure
-ggsave(here("figs", "Figure5_afy_components_revision3.pdf"), afy_figure,
+ggsave(file.path(pooled_figure_output_dir, "Figure4_afy_components.pdf"), afy_figure,
        width = 7, height = 3.5, device = cairo_pdf)
-ggsave(here("figs", "Figure5_afy_components_revision3.png"), afy_figure,
+ggsave(file.path(pooled_figure_output_dir, "Figure4_afy_components.png"), afy_figure,
        width = 7, height = 3.5, dpi = 300, bg = "white")
 showtext::showtext_auto(FALSE)
 do.call(showtext::showtext_opts, figure4_previous_showtext_options)
@@ -3132,9 +3091,40 @@ among individuals from seasonal associations within individuals. Intervals cross
 zero indicate no clear association, rather than evidence of zero plasticity.
 
 
-## Supporting analyses referenced in the manuscript
+## Supporting analyses
 
-### Figure S2 — approximate power analysis {#migration-power}
+### Figure S2 — exploratory sibling comparison {#sibling-comparison}
+
+Five known sibling pairs (10 birds) were identified from natal-nest records.
+The dedicated nonlinear model includes sex and age class for baseline
+expression and molt midpoint, with season also included for midpoint.
+For this comparison, we calculated each bird's posterior phenotype after
+excluding those fixed-effect terms, then averaged across the observed seasons
+for birds with repeated records. We compared the mean absolute difference
+within the five observed pairs with that of each of the 944 alternative
+complete pairings of the same ten birds. A lower value means that the paired
+birds are more similar. The probability printed above each panel is the
+posterior probability that the observed sibling pairing is closer than the
+*average* alternative pairing, rather than the probability that it is the
+single closest pairing. Because the first-year and after-first-year pairs
+were observed in different seasons, the midpoint comparison converts the
+season-centered model parameter to days without restoring the season's
+calendar centering date.
+
+```{r sibling-figure-s2-export, include=FALSE}
+sys.source(here("scripts/render_figure_s2_siblings.R"),
+           envir = new.env(parent = globalenv()))
+```
+
+![Figure S2. Exploratory comparison of five observed sibling pairs with alternative pairings of the same ten birds. Violin distributions and vertical lines show posterior variation and 95% credible intervals for the observed pairing and the average alternative pairing; grey points show medians for individual alternative pairings. Pairwise differences are calculated from model-adjusted bird phenotypes that exclude fixed sex and age-class effects; the midpoint comparison also excludes the fitted season effect. Smaller differences indicate greater similarity.](figs/ornithology_2026-12-08/FigureS2_sibling_comparison.png){width=8in}
+
+The matching calculation and 600-dpi PNG/vector PDF exports are in
+`scripts/render_figure_s2_siblings.R`. The plotted probabilities are 0.94
+for baseline expression and 0.65 for molt midpoint. These five pairs do
+not allow a genetic contribution to be separated from shared early-life
+conditions.
+
+### Diagnostic — approximate power analysis {#migration-power}
 
 We assessed the sensitivity of the migratory-status model to differences in
 the molt midpoint between residents and migrants. The fitted model included
@@ -3145,7 +3135,7 @@ bird-seasons. Of these birds, eight were migrants and 33 were residents.
 We used the posterior standard deviation of the resident minus migrant
 contrast in $t_0$ to approximate the precision of the same model and sample
 design in repeated studies. The calculation retains the model's
-$N(0, 0.5^2)$ prior on the season-standardized $t_0$ coefficient. For each
+$N(0, 0.5^2)$ prior on the common standardized $t_0$ coefficient. For each
 assumed true difference, we calculated the probability that a two-sided
 95% posterior interval would exclude zero. This is an approximate power
 calculation conditional on the observed model precision and sample design.
@@ -3158,7 +3148,7 @@ status_power_data <- sex_migratory_status_mod$data
 status_power_draws <- as_draws_df(sex_migratory_status_mod$fitted_model)
 status_power_date_sd <- weighted_date_scaling(status_power_data)$weighted_sd
 
-# The coefficient is resident minus migrant on the season-standardised t0 scale.
+# The coefficient is resident minus migrant on the common standardized time scale.
 status_effect_days <- status_power_draws$b_t0_migratory_statusR *
   status_power_date_sd
 status_posterior_sd <- sd(status_effect_days)
@@ -3198,6 +3188,12 @@ status_effect_for_90_power <- uniroot(
   interval = c(0, 60)
 )$root
 
+write.csv(data.frame(
+  detection_probability_10_days = status_power(10),
+  days_for_80_percent = status_effect_for_80_power,
+  days_for_90_percent = status_effect_for_90_power
+), here(common_model_dir, "power_results.csv"), row.names = FALSE)
+
 status_power_curve <- tibble(
   true_effect_days = seq(0, 35, by = 0.1),
   detection_probability = status_power(true_effect_days)
@@ -3219,9 +3215,14 @@ sensitivity to assumed effect sizes, rather than evidence that an effect
 of any particular size is present.
 
 ```{r migratory-status-power-figure, echo=FALSE}
-#| fig-cap: "Figure S2. Approximate power to detect a migratory-status difference in molt midpoint. The curve gives the probability that a two-sided 95% posterior interval excludes zero for a specified absolute resident–migrant difference. It uses the observed model precision, the original prior, and the current sample design (8 migrants and 33 residents). Dashed lines mark 80% power and the corresponding effect size."
+#| fig-cap: "Approximate probability of detecting a resident–migrant difference in molt midpoint at different assumed effect sizes."
 #| fig-width: 7
 #| fig-height: 4.5
+#| fig-dpi: 600
+register_lato()
+figureS3_showtext_options <- showtext::showtext_opts()
+showtext::showtext_opts(dpi = 600)
+showtext::showtext_auto()
 status_power_plot <- ggplot(
   status_power_curve,
   aes(x = true_effect_days, y = detection_probability)
@@ -3248,6 +3249,7 @@ status_power_plot <- ggplot(
     x = status_effect_for_80_power + 1,
     y = 0.74,
     label = paste0(round(status_effect_for_80_power, 1), " days"),
+    family = "Lato",
     hjust = 0,
     size = 3.5,
     colour = "#6D4E70"
@@ -3269,22 +3271,26 @@ print(status_power_plot)
 
 ggsave(
   plot = status_power_plot,
-  filename = "FigS3.pdf",
-  path = here("figs/"),
+  filename = "Diagnostic_migration_power.pdf",
+  path = figure_output_dir,
   device = cairo_pdf,
   width = 7,
   height = 4.5
 )
+ggsave(file.path(figure_output_dir, "Diagnostic_migration_power.png"), status_power_plot,
+       width = 7, height = 4.5, dpi = 600, bg = "white")
+showtext::showtext_auto(FALSE)
+do.call(showtext::showtext_opts, figureS3_showtext_options)
 ```
 
-### Supplementary sex interactions {#supplementary-interactions}
+### Exploratory sex interactions {#supplementary-interactions}
 
-Both sexes provide parental care in banded dotterels, giving a basis for expecting broadly similar associations between late breeding and molt. However, shared care does not establish equal reproductive costs. Differences between sexes in reproductive costs or preparation for migration could also produce different resident–migrant contrasts. We therefore fitted two supplementary midpoint models to assess sex differences in the breeding–molt association and in the migration contrast. For last observed breeding date, we extended the main AFY
-model by including interactions between sex and both a bird's mean
-season-centered breeding date and its seasonal deviation from that mean.
+The interaction models assess whether breeding–molt and migration–molt associations differ between sexes. Their small sex-specific subsamples produce imprecise estimates, so we treat these analyses as exploratory.
+
+Both sexes provide parental care in banded dotterels, giving a basis for expecting broadly similar associations between late breeding and molt. However, shared care does not establish equal reproductive costs. Differences between sexes in reproductive costs or preparation for migration could also produce different resident–migrant contrasts. We therefore fitted two exploratory midpoint models to assess sex differences in the breeding–molt association and in the migration contrast. For last observed breeding date, the model included interactions between sex and both a bird's mean season-centered breeding date and its seasonal deviation from that mean.
 We used last observed breeding date to examine the association with late
 parental-care activity. The model retained the same data, centering, priors,
-season effects and random-effects structure as the main AFY model. The
+season effects and random-effects structure as the season-centered AFY model. The
 second model adds an interaction between sex and migratory status to the
 migratory-status model. Both supplementary models retain a shared
 transition-steepness parameter ($k$) and test effects on molt midpoint
@@ -3301,8 +3307,7 @@ three female and five male migrants.
 We fitted both supplementary models using `brms` with `cmdstanr` as the
 backend, running four parallel chains of 10,000 iterations each, including
 5,000 warmup iterations. Both models used a target acceptance rate of 0.999
-and a maximum tree depth of 15. Rendering reads the completed fits without
-refitting either model.
+and a maximum tree depth of 15.
 
 For the AFY sex interaction, let $m_i=1$ for males and 0 for females, and let $L_{is}$ denote the fixed and random terms in equation (4). We fitted
 
@@ -3316,7 +3321,7 @@ Female slopes are $\gamma_B$ and $\gamma_W$, and male slopes are $\gamma_B+\eta_
 ```{r supplementary-interaction-model-fits, eval=FALSE}
 #| code-fold: true
 #| code-summary: "Show code for the two supplementary interaction fits"
-# The same mean/deviation construction as the main AFY model is retained.
+# This exploratory model uses season-centered breeding dates.
 afy_sex_interaction_formula <- bf(
   score ~ 1 + (baseline - 1) * (1 - 1 / (1 + exp(-k * (date_J_scaled - t0)))),
   baseline ~ sex + (1 | i | rings_comb) + (1 | rings_comb:season),
@@ -3324,9 +3329,8 @@ afy_sex_interaction_formula <- bf(
     (1 | i | rings_comb) + (1 | rings_comb:season),
   k ~ 1, nl = TRUE
 )
-# The original script takes the exact saved data and user priors from the
-# main AFY last-observed-breeding-date fit, with seed 264.
-primary_afy_last <- readRDS(here("out/sex_last_breed_within_individual_afy_mod_.rds"))
+# Load the matching season-centered AFY dataset for this interaction.
+primary_afy_last <- readRDS(here("out/common_calendar_2026-11-27/models/afy_last.rds"))
 fit_afy_sex_interaction <- brm(
   formula = afy_sex_interaction_formula, data = primary_afy_last$data,
   family = gaussian(), prior = moult_priors,
@@ -3335,8 +3339,7 @@ fit_afy_sex_interaction <- brm(
   control = list(adapt_delta = 0.999, max_treedepth = 15)
 )
 
-# It also audits centering and saves the model, settings and diagnostics.
-# source(here("scripts/run_afy_sex_last_breeding_interaction_2026-11-18.R"))
+# Save a new fit to a new path after checking its diagnostics.
 
 migration_interaction_formula <- bf(
   score ~ 1 + (baseline - 1) * (1 - 1 / (1 + exp(-k * (date_J_scaled - t0)))),
@@ -3360,16 +3363,16 @@ fit_migration_interaction <- brm(
 saveRDS(
   list(fitted_model = fit_migration_interaction,
        data = dat_migratory_status_mod),
-  here("out/sex_migratory_interaction_mod_.rds")
+  here("out/common_calendar_2026-11-27/models/migration_interaction.rds")
 )
 ```
 
 ```{r supplementary-interaction-summaries, echo=TRUE, results="hide"}
 last_breeding_interaction <- readRDS(
-  here("out/afy_sex_last_breeding_interaction_2026-11-18/model.rds")
+  here("out/common_calendar_2026-11-27/models/afy_sex_interaction.rds")
 )
 migration_interaction <- readRDS(
-  here("out/sex_migratory_interaction_mod_.rds")
+  here("out/common_calendar_2026-11-27/models/migration_interaction.rds")
 )
 
 breeding_interaction_draws <- as_draws_df(
@@ -3378,10 +3381,10 @@ breeding_interaction_draws <- as_draws_df(
 migration_interaction_draws <- as_draws_df(
   migration_interaction$fitted_model
 )
-# Use the primary AFY model's stored conversion, not a recalculated scale.
+# Use the archived interaction fit's stored conversion, not a recalculated scale.
 stopifnot(
   identical(last_breeding_interaction$data,
-            afy_models[["Last observed breeding date"]]$data),
+            readRDS(here("out/common_calendar_2026-11-27/models/afy_last.rds"))$data),
   nrow(last_breeding_interaction$data) == 1045L,
   n_distinct(last_breeding_interaction$data$rings_comb) == 47L,
   nrow(distinct(last_breeding_interaction$data, rings_comb, season)) == 86L,
@@ -3481,10 +3484,10 @@ supplementary_interaction_table <- bind_rows(
 )
 ```
 
-**Table S1.** Estimated sex-specific associations with molt midpoint in
+**Exploratory interaction summary.** Estimated sex-specific associations with molt midpoint in
 the supplementary interaction models. Among-individual slopes describe the
 change in molt midpoint, in days, per one-day delay in a bird's average
-season-centered last observed breeding date. Within-individual slopes
+last observed breeding date. Within-individual slopes
 describe the change in midpoint per one-day delay relative to the bird's
 own average. Sex contrasts compare the male and female slopes. Migration
 contrasts are expressed in days. A positive resident–migrant contrast
@@ -3492,16 +3495,15 @@ means that residents reached the midpoint later.
 
 ```{r supplementary-interaction-results, echo=TRUE}
 display_result_table(supplementary_interaction_table)
+write.csv(supplementary_interaction_table,
+          here(common_model_dir, "archived_interaction_summary.csv"), row.names = FALSE)
 ```
 
 The AFY breeding-date interaction showed no clear sex difference in either
 the among-individual association with molt midpoint (male–female slope
 contrast: `r supplementary_interaction_table$median_CI[[3]]`) or the
 within-individual association (`r supplementary_interaction_table$median_CI[[6]]`).
-Neither sex showed a clear within-individual association. Although the male
-among-individual interval excludes zero and the female interval includes
-zero, the direct male–female comparison does not show a clear sex
-difference. Only eight males contributed repeated AFY seasons, and the
+The direct interaction coefficients compare the sexes. Separate sex-specific intervals should not be used to infer a difference between slopes. Only eight males contributed repeated AFY seasons, and the
 intervals do not establish that males and females respond similarly to
 later breeding.
 
@@ -3531,6 +3533,102 @@ interaction_diagnostics %>%
   knitr::kable()
 ```
 
+
+### Absolute-date sensitivity without season adjustment {#absolute-date-sensitivity}
+
+The main AFY models retain season effects on midpoint (Model B). To assess absolute covariation that includes shared annual shifts, we also fitted the same absolute-date predictors without categorical season effects (Model C). The sample, calendar scale, priors, sex effects, random effects, shared $k$ and MCMC settings are identical. A within-individual association in Model C could reflect breeding-related adjustment or independent responses of breeding and molt to shared annual conditions. Bird-season random effects remain in Model C, but they do not replace a shared season effect.
+
+```{r afy-no-season-formula, eval=FALSE}
+afy_no_season_formula <- bf(
+  score ~ 1 + (baseline - 1) * (1 - 1 / (1 + exp(-k * (date_J_scaled - t0)))),
+  baseline ~ sex + (1 | i | rings_comb) + (1 | rings_comb:season),
+  t0 ~ sex + breeding_mean_i + breeding_dev_is +
+    (1 | i | rings_comb) + (1 | rings_comb:season),
+  k ~ 1, nl = TRUE
+)
+# Fit separately for all three predictors. Use the SAME build_afy_dataset()
+# output and priors as Model B, with seeds 202612101, 202612102, 202612103.
+fit_afy_last_no_season <- brm(
+  formula = afy_no_season_formula,
+  data = build_afy_dataset("last"),
+  family = gaussian(), prior = moult_priors,
+  chains = 4, cores = 4, iter = 10000, warmup = 5000,
+  backend = "cmdstanr", seed = 202612103,
+  control = list(adapt_delta = 0.999, max_treedepth = 15)
+)
+```
+
+```{r absolute-date-sensitivity-summary, echo=TRUE}
+afy_no_season_models <- setNames(lapply(breeding_predictors$key, function(key) {
+  readRDS(here(pooled_fit_path(paste0("afy_", key, "_no_season"))))
+}), afy_specs$label)
+summarise_breeding_fit <- function(object, label, formulation) {
+  draws <- as_draws_df(object$fitted_model)
+  b <- draws$b_t0_breeding_mean_i * photo_date_scale
+  w <- draws$b_t0_breeding_dev_is * photo_date_scale
+  values <- list("Among individuals" = b, "Within individuals" = w,
+                 "Among minus within" = b - w)
+  bind_rows(lapply(names(values), function(component) {
+    summarise_posterior(values[[component]]) %>%
+      mutate(predictor = label, model = formulation, component = component)
+  }))
+}
+absolute_sensitivity_summary <- bind_rows(
+  afy_summary %>% mutate(model = "B: with season"),
+  bind_rows(lapply(names(afy_no_season_models), function(label) {
+    object <- afy_no_season_models[[label]]
+    primary <- afy_models[[label]]
+    stopifnot(identical(object$data, primary$data))
+    summarise_breeding_fit(object, label, "C: without season")
+  })))
+absolute_sensitivity_table <- absolute_sensitivity_summary %>%
+  mutate(`Median [95% CrI]` = format_numeric_interval(select(., median, ci_lower, ci_upper))) %>%
+  select(predictor, model, component, `Median [95% CrI]`)
+knitr::kable(absolute_sensitivity_table, caption = "Table S1. Absolute-date AFY associations with and without categorical season effects on molt midpoint. All slopes and paired-draw contrasts are expressed in days of midpoint change per one-day breeding-date difference.")
+write.csv(absolute_sensitivity_summary, here(pooled_model_dir, "tableS1.csv"), row.names = FALSE)
+```
+
+The positive among-individual late-date associations persist without season adjustment. No breeding-date predictor shows a clear within-individual association in either formulation. Omitting season changes the allocation of midpoint variation among birds and bird-seasons, so agreement in slopes does not imply identical variance components or repeatability. These observational comparisons do not establish an absence of plasticity or identify an endogenous timing mechanism.
+
+```{r absolute-date-sensitivity-plot, echo=TRUE, fig.width=11, fig.height=7.5, fig.dpi=300}
+register_lato()
+showtext::showtext_opts(dpi = 300)
+showtext::showtext_auto()
+comparison_plot_data <- absolute_sensitivity_summary %>%
+  mutate(model = factor(model, levels = c("C: without season", "B: with season"),
+                        labels = c("Without season\nadjustment", "With season\nadjustment")),
+         predictor = factor(predictor, levels = afy_specs$label),
+         component = factor(component, levels = c("Among individuals", "Within individuals", "Among minus within")))
+limits <- range(c(comparison_plot_data$ci_lower, comparison_plot_data$ci_upper))
+padding <- diff(limits) * 0.06
+absolute_sensitivity_plot <- ggplot(comparison_plot_data, aes(median, model, colour = model)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "grey55") +
+  geom_errorbar(aes(xmin = ci_lower, xmax = ci_upper), orientation = "y", width = 0.15) +
+  geom_point(shape = 16, size = 2.6) +
+  facet_grid(component ~ predictor, scales = "fixed",
+             labeller = labeller(predictor = label_wrap_gen(22),
+                                 component = label_wrap_gen(12))) +
+  scale_colour_manual(values = c("With season\nadjustment" = "#4E79A7",
+                                 "Without season\nadjustment" = "#59A14F"), guide = "none") +
+  scale_x_continuous(limits = limits + c(-padding, padding)) +
+  labs(x = "Days of molt midpoint change per one-day difference\nin breeding phenology", y = NULL) +
+  theme_bw(base_family = "Lato", base_size = 15) +
+  theme(axis.ticks = element_blank(), panel.grid.major.y = element_blank(),
+        panel.grid.minor = element_blank(), strip.text = element_text(size = 13.5),
+        strip.background = element_blank())
+absolute_sensitivity_plot
+ggsave(file.path(pooled_figure_output_dir, "FigureS3_absolute_date_sensitivity.png"), absolute_sensitivity_plot,
+       width = 11, height = 7.5, dpi = 300, bg = "white")
+ggsave(file.path(pooled_figure_output_dir, "FigureS3_absolute_date_sensitivity.pdf"), absolute_sensitivity_plot,
+       width = 11, height = 7.5, device = cairo_pdf)
+showtext::showtext_auto(FALSE)
+```
+
+**Figure S3.** Absolute-date breeding–molt associations with and without season adjustment. Points show posterior medians and horizontal lines show 95% credible intervals. Columns distinguish the three breeding-date predictors, and rows distinguish among-individual slopes, within-individual slopes and their contrasts calculated from paired posterior draws. Models with season adjustment are the main analyses reported in Table 2. All panels use the same horizontal limits, and the dashed vertical line denotes zero.
+
+```{r absolute-date-sensitivity-diagnostics, echo=FALSE}
+model_diagnostics_table(afy_no_season_models) %>% knitr::kable()
+```
 
 ### Last local photographs of classified migrants and residents {#last-local-photographs}
 
@@ -3579,7 +3677,7 @@ knitr::kable(fy_breeding_dates)
 
 We compared sex composition using a two-sided Fisher’s exact test. Each bird contributes once. We compare birds photographed at least once as FY with birds photographed only as AFY, matching the sample counts reported in the Methods. Birds observed in both classes contribute once to the FY category. The test does not assess whether group sizes are equal or sufficient for interaction models.
 ```{r}
-sex_age_class_mod <- readRDS(here("out/sex_age_class_mod_2.rds"))
+sex_age_class_mod <- readRDS(here("out/common_calendar_2026-11-27/models/age.rds"))
 sex_age <-
   sex_age_class_mod$data %>%
   distinct(rings_comb, sex, age_class) %>%
@@ -3604,7 +3702,7 @@ The comparison contains nine birds photographed as FY and 74 photographed only a
 
 We used the same two-sided Fisher’s exact test for the migration comparison. The odds ratio returned by `fisher.test()` describes the magnitude of the same association, rather than a separate test.
 ```{r}
-sex_migratory_status_mod <- readRDS(here("out/sex_migratory_status_mod_.rds"))
+sex_migratory_status_mod <- readRDS(here("out/common_calendar_2026-11-27/models/migration.rds"))
 
 sex_mig <-
   sex_migratory_status_mod$data %>%
@@ -3693,15 +3791,9 @@ knitr::kable(
 )
 ```
 
-### Figure export names
-
-The displayed figure numbers follow the manuscript. Two export filenames retain earlier numbers: `figs/Figure5_afy_components_revision3.pdf` and its PNG contain the current **Figure 4**, and `figs/FigS3.pdf` contains the current **Figure S2**. Figure S1's six PNG panels are in `figs/Figure_S1_for_Word_2026-11-20/`. Rendering uses those existing panels. Running the displayed Figure S1 export command regenerates the PNGs and a combined PDF.
-
 ### Required repository files
 
-The following files supply the data, eight reported fits and figure assets used by this companion. The manifest checks their presence locally. File presence does not establish that each file has been included in an external repository or archive. The final
-export file `out/grand_summary_table_final_.xlsx` is optional and is only
-written if the export chunk is run manually.
+The following files supply the data, saved fits, sensitivity analyses and figure assets used by this analysis. The manifest checks their presence locally.
 
 ```{r reproducibility-input-files, echo=FALSE}
 reproducibility_inputs <-
@@ -3712,19 +3804,30 @@ reproducibility_inputs <-
     "data/nests_KK_data.rds", "Nest dataset used for the breeding-period overlay",
     "data/Scoring - test.xlsx", "Original inter-observer scoring worksheet",
     "R/scoring_validation_correlations.R", "Original read-only scoring-validation calculation",
-    "assets/fonts/Lato-Regular.ttf", "Lato Regular used for Figure 4",
+    "assets/fonts/Lato-Regular.ttf", "Lato Regular used for manuscript figures",
+    "assets/fonts/Lato-Italic.ttf", "Lato Italic used for Figure 1b annotations",
     "assets/fonts/OFL.txt", "SIL Open Font License for the bundled Lato font",
     "figs/fig1a.png", "Static manuscript panel used for Figure 1a",
-    "out/sex_mod_.rds", "Main sex-specific molt model",
-    "out/sex_age_class_mod_2.rds", "Main age-class molt model",
-    "out/sex_migratory_status_mod_.rds", "Main migratory-strategy molt model",
-    "out/sex_first_breed_within_individual_afy_mod_.rds", "AFY among/within model for first observed breeding date",
-    "out/sex_last_nest_within_individual_afy_mod_.rds", "AFY among/within model for last nest date",
-    "out/sex_last_breed_within_individual_afy_mod_.rds", "AFY among/within model for last observed breeding date",
-    "out/afy_sex_last_breeding_interaction_2026-11-18/model.rds", "Supplementary AFY sex by among/within last breeding date model",
-    "scripts/run_afy_sex_last_breeding_interaction_2026-11-18.R", "Refitting and centering audits for the AFY sex by breeding date model",
-    "out/sex_migratory_interaction_mod_.rds", "Supplementary sex by migratory status model",
-    "scripts/run_afy_within_individual_breeding_phenology_models.R", "AFY data preparation, individual centering and model fitting",
+    "out/common_calendar_2026-11-27/models/sex.rds", "Main sex-specific molt model",
+    "out/common_calendar_2026-11-27/models/age.rds", "Main age-class molt model",
+    "out/common_calendar_2026-11-27/models/migration.rds", "Main migratory-strategy molt model",
+    "out/pooled_afy_2026-12-09/models/afy_first.rds", "Current pooled-centered AFY model for first observed breeding date",
+    "out/pooled_afy_2026-12-09/models/afy_nest.rds", "Current pooled-centered AFY model for last nest date",
+    "out/pooled_afy_2026-12-09/models/afy_last.rds", "Current pooled-centered AFY model for last observed breeding date",
+    "out/common_calendar_2026-11-27/models/afy_last.rds", "November AFY reference for archived sex interaction",
+    "out/common_calendar_2026-11-27/models/afy_sex_interaction.rds", "Archived exploratory AFY sex interaction",
+    "R/common_calendar_models.R", "Shared photograph-date scale, priors and archived date definitions",
+    "R/pooled_afy_breeding.R", "Current pooled AFY sample and breeding-date decomposition",
+    "R/distinct_scored_observations.R", "Distinct scored observations shared by Figures 1b and S1",
+    "scripts/refit_common_calendar_models.R", "Standalone refitting from the supplied data, without historical models",
+    "scripts/refit_afy_pooled_centering.R", "Standalone current AFY pooled-centering refit",
+    "out/pooled_afy_2026-12-09/centering_audit.csv", "Pooled references and annual breeding-date means",
+    "out/sex_sibling_all_mod_.rds", "Recovered dedicated model for all ten sibling birds",
+    "scripts/render_figure_s2_siblings.R", "Exploratory sibling matching comparison and Figure S2 export",
+    "out/common_calendar_2026-11-27/models/migration_interaction.rds", "Supplementary sex by migratory status model",
+    "out/pooled_afy_2026-12-09/models/afy_first_no_season.rds", "AFY first-date sensitivity without season adjustment",
+    "out/pooled_afy_2026-12-09/models/afy_nest_no_season.rds", "AFY last-nest sensitivity without season adjustment",
+    "out/pooled_afy_2026-12-09/models/afy_last_no_season.rds", "AFY last-date sensitivity without season adjustment",
     "scripts/export_figure_s1_panels_2026-11-20.R", "Fixed-width Figure S1 exports"
   ) %>%
   bind_rows(tibble(path = s1_files, role = "Completed Figure S1 PNG panel"),
@@ -3748,18 +3851,28 @@ running four parallel chains of 10,000 iterations each, including 5,000
 warmup iterations. The seeds used in the current source are listed below
 so a reader can refit with the same random-number initialization.
 
+The standalone script `scripts/refit_common_calendar_models.R` fits eleven model structures from the supplied data using one photographic calendar scale and absolute breeding dates, including exploratory interactions. It writes to a new directory and does not overwrite the supplied fits. The exact six current AFY fits are produced by `scripts/refit_afy_pooled_centering.R`, which uses the pooled absolute breeding-date references and their recorded seeds. Both scripts start from the supplied data rather than historical model objects. The AFY script verifies and skips completed files, and accepts an optional new output directory for an independent refit. For the current AFY results, run:
+
+```{.bash}
+Rscript scripts/refit_afy_pooled_centering.R
+```
+
 ```{r reproducibility-refit-settings, echo=FALSE}
 refit_settings <-
   tribble(
     ~analysis, ~output_file, ~seed, ~iter, ~warmup, ~notes,
-    "Sex-specific molt model", "out/sex_mod_.rds", 123, 10000, 5000, "Main manuscript model",
-    "Age-class molt model", "out/sex_age_class_mod_2.rds", 123, 10000, 5000, "Main manuscript model",
-    "Migratory-strategy molt model", "out/sex_migratory_status_mod_.rds", 123, 10000, 5000, "Main manuscript model",
-    "AFY first observed breeding date", "out/sex_first_breed_within_individual_afy_mod_.rds", 261, 10000, 5000, "Main among/within model",
-    "AFY last nest date", "out/sex_last_nest_within_individual_afy_mod_.rds", 262, 10000, 5000, "Main among/within model",
-    "AFY last observed breeding date", "out/sex_last_breed_within_individual_afy_mod_.rds", 263, 10000, 5000, "Main among/within model",
-    "AFY sex by among/within last breeding date", "out/afy_sex_last_breeding_interaction_2026-11-18/model.rds", 264, 10000, 5000, "Supplementary midpoint interactions with individual mean and seasonal deviation",
-    "Sex by migratory status model", "out/sex_migratory_interaction_mod_.rds", 242, 10000, 5000, "Supplementary midpoint interaction"
+    "Sex-specific molt model", "out/common_calendar_2026-11-27/models/sex.rds", 123, 10000, 5000, "Main manuscript model",
+    "Age-class molt model", "out/common_calendar_2026-11-27/models/age.rds", 123, 10000, 5000, "Main manuscript model",
+    "Migratory-strategy molt model", "out/common_calendar_2026-11-27/models/migration.rds", 123, 10000, 5000, "Main manuscript model",
+    "AFY first observed breeding date", "out/pooled_afy_2026-12-09/models/afy_first.rds", 202612091, 10000, 5000, "Current main among/within model",
+    "AFY last nest date", "out/pooled_afy_2026-12-09/models/afy_nest.rds", 202612092, 10000, 5000, "Current main among/within model",
+    "AFY last observed breeding date", "out/pooled_afy_2026-12-09/models/afy_last.rds", 202612093, 10000, 5000, "Current main among/within model",
+    "AFY sex by among/within last breeding date", "out/common_calendar_2026-11-27/models/afy_sex_interaction.rds", 264, 10000, 5000, "Archived exploratory interaction",
+    "Sex by migratory status model", "out/common_calendar_2026-11-27/models/migration_interaction.rds", 242, 10000, 5000, "Supplementary midpoint interaction",
+    "AFY first date without season", "out/pooled_afy_2026-12-09/models/afy_first_no_season.rds", 202612101, 10000, 5000, "Current sensitivity model C",
+    "AFY last nest without season", "out/pooled_afy_2026-12-09/models/afy_nest_no_season.rds", 202612102, 10000, 5000, "Current sensitivity model C",
+    "AFY last date without season", "out/pooled_afy_2026-12-09/models/afy_last_no_season.rds", 202612103, 10000, 5000, "Current sensitivity model C",
+    "Exploratory sibling comparison", "out/sex_sibling_all_mod_.rds", 601, 10000, 5000, "Dedicated model for Figure S2"
   )
 
 knitr::kable(
@@ -3776,9 +3889,8 @@ Rendering also checks that every model uses the stated backend, number of
 chains, iterations and warmup.
 
 ```{r reproducibility-actual-sampler-audit, echo=FALSE}
-actual_sampler_audit <- reproducibility_inputs %>%
-  filter(grepl("^out/.*[.]rds$", path)) %>%
-  transmute(path, model = role) %>%
+actual_sampler_audit <- refit_settings %>%
+  transmute(path = output_file, model = analysis) %>%
   purrr::pmap_dfr(function(path, model) {
     model_object <- readRDS(here(path))
     fit <- model_object$fitted_model
@@ -3793,7 +3905,7 @@ actual_sampler_audit <- reproducibility_inputs %>%
     )
   })
 stopifnot(
-  nrow(actual_sampler_audit) == 8L,
+  nrow(actual_sampler_audit) == 12L,
   all(actual_sampler_audit$Backend == "cmdstanr"),
   all(actual_sampler_audit$Chains == 4L),
   all(actual_sampler_audit$Iterations == 10000L),
@@ -3804,10 +3916,12 @@ knitr::kable(actual_sampler_audit)
 
 ### Posterior predictive and chain checks
 
-The manuscript describes checks of chain mixing and agreement between observed and simulated scores. The code below shows how to inspect each of the eight reported fits. It is optional during rendering because it generates new predictive simulations. Setting a seed makes the simulated checks repeatable. These checks assess the supplied Gaussian likelihood, including predictions outside the seven-level score range, without changing the fitted model.
+The manuscript describes checks of chain mixing and agreement between observed and simulated scores. The code below shows how to inspect each of the twelve main, interaction, sensitivity and sibling fits. It is optional during rendering because it generates new predictive simulations. Setting a seed makes the simulated checks repeatable. These checks assess the supplied Gaussian likelihood, including predictions outside the seven-level score range, without changing the fitted model.
 
 ```{r optional-posterior-predictive-and-chain-checks, eval=FALSE}
-reported_models <- c(results_models, afy_models, interaction_models)
+reported_models <- c(results_models, afy_models, interaction_models,
+                     afy_no_season_models,
+                     list(sibling = readRDS(here("out/sex_sibling_all_mod_.rds"))))
 set.seed(20261121)
 for (label in names(reported_models)) {
   fit <- reported_models[[label]]$fitted_model
@@ -3832,7 +3946,7 @@ for (label in names(reported_models)) {
 Use one row per scored observation, with a unique individual identifier, season, date and the required predictors. Keep a separate bird-season record for breeding dates. A breeding date repeated over many photographs must contribute only once to the individual's mean. Check that the same identifier never refers to different individuals, and document how age class and migratory status were assigned.
 
 1. **Choose the trajectory for the biological process.** Equation (2) describes a decline from an estimated baseline to a common minimum of 1. A trait that increases, has another lower asymptote or follows a different seasonal pattern requires an appropriate change to the observation model. Check posterior predictions for the observed score range and distribution.
-2. **Define dates and their reference scale.** Record the date origin, season-centering rule and SD used for photographic dates. Save the inverse transformation with each fit. Center breeding dates within season if the question concerns dates relative to that season's schedule. Calculate individual means and deviations once per retained individual-season after applying the intended sample restriction.
+2. **Define dates and their reference scale.** Use one calendar origin and one fixed photographic-date scale across seasons and model subsets. Save the inverse transformation with each fit. Choose absolute breeding dates for absolute schedules, and decide explicitly whether season adjustment is needed for the question. Season-centered breeding dates instead address positions relative to the seasonal schedule. Calculate individual means and deviations once per retained individual-season after applying the intended sample restriction.
 3. **Retain the hierarchy supported by repeated sampling.** Individual intercepts describe persistent differences, and individual-season intercepts describe annual deviations. Repeated seasons identify the within-individual breeding association. The current models estimate a shared slope and do not estimate individual variation in plasticity.
 4. **Inspect priors and the sampling design.** Priors expressed on standardized time or a seven-point score are not automatically suitable for another trait. The shared $k$ reflects the photographic coverage in this study. Its use does not provide a test of covariate effects on molt rate.
 5. **Fit and save to new paths.** Use the displayed formulas and fitting calls with your own data. Save the fit, analysis data, date reference, reporting conversion and session information together. Use new output filenames to preserve the supplied reference fits.
@@ -3843,7 +3957,7 @@ Each supplied model is an R list containing `fitted_model` (a `brmsfit`) and `da
 ### Full session information
 
 ```{r reproducibility-session-info, echo=FALSE}
-sessionInfo()
+cat(sub("[[:blank:]]+$", "", capture.output(sessionInfo())), sep = "\n")
 ```
 
 ## Method references
