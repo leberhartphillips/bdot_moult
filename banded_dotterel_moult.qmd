@@ -3064,7 +3064,7 @@ afy_figure <- ggplot(afy_plot_data, aes(x = median, y = predictor,
   scale_colour_manual(values = c("Among individuals" = "#4E79A7",
                                  "Within individuals" = "#F28E2B")) +
   scale_shape_manual(values = c("Among individuals" = 16, "Within individuals" = 16)) +
-  labs(x = "Association with molt midpoint (days per day)",
+  labs(x = "Post-breeding molt delay per one-day breeding-date delay (days)",
        y = NULL, colour = NULL, shape = NULL) +
   theme_bw(base_size = 10, base_family = "Lato") +
   theme(text = element_text(family = "Lato", face = "plain"),

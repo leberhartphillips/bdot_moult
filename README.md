@@ -51,6 +51,25 @@ analysis → Run workflow** from the repository's Actions tab. This follows
 
 ## Manuscript outputs
 
+### Submission figure artwork
+
+The four PNGs below are the figure files selected for the current manuscript
+draft being circulated to co-authors. They are included at these exact paths
+in the proposed release archive. Recheck them after co-author review, before
+the initial submission release. The files under `figs/` are analytical
+components or regenerated exports; use the four files below when identifying
+the manuscript figures.
+
+| Manuscript figure | Archived file |
+| --- | --- |
+| Figure 1 | [`doc/ornithology_2026-12-09/fig1.png`](doc/ornithology_2026-12-09/fig1.png) |
+| Figure 2 | [`doc/ornithology_2026-12-09/fig2.png`](doc/ornithology_2026-12-09/fig2.png) |
+| Figure 3 | [`doc/ornithology_2026-12-09/fig3.png`](doc/ornithology_2026-12-09/fig3.png) |
+| Figure 4 | [`doc/ornithology_2026-12-09/Figure4_afy_components_1200dpi.png`](doc/ornithology_2026-12-09/Figure4_afy_components_1200dpi.png) |
+
+Figure 4 uses the x-axis title “Post-breeding molt delay per one-day
+breeding-date delay (days).”
+
 | Output | Contents |
 | --- | --- |
 | Table 1 | Sex, age-class, migratory-status, season and repeatability results |
