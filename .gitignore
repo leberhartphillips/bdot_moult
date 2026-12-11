@@ -6,6 +6,8 @@
 # Explicit publication bundle
 !/.gitignore
 !/README.md
+!/CITATION.cff
+!/ZENODO_ARCHIVING.md
 !/.github/workflows/publish-analysis.yml
 !/LICENSE
 !/banded_dotterel_moult.qmd

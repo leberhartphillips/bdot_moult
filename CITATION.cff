@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "Please cite the version-specific Zenodo DOI for the analytical pipeline used."
+type: software
+title: "Reproducible analytical pipeline for age class, reproductive activity, and ornamental molt in Banded Dotterels"
+abstract: >-
+  Commented Quarto and R analyses, analysis-ready data, saved Bayesian models,
+  and figure assets prepared for the initial submission of the manuscript
+  "Age class and late reproductive activity predict delayed post-breeding
+  ornamental molt in Banded Dotterels (Anarhynchus bicinctus)" to Ornithology.
+  This record describes the analytical pipeline, not a published article.
+version: 0.1.0
+repository-code: "https://github.com/leberhartphillips/bdot_moult"
+license: GPL-3.0-only
+authors:
+  - given-names: Luke
+    family-names: Eberhart-Hertel
+    affiliation: "Department of Ornithology, Max Planck Institute for Biological Intelligence, Seewiesen, Germany"
+    orcid: "https://orcid.org/0000-0001-7311-6088"
+  - given-names: Bashar
+    family-names: Jarayseh
+    affiliation: "Department of Ornithology, Max Planck Institute for Biological Intelligence, Seewiesen, Germany"
+  - given-names: Ailsa
+    family-names: McGilvary-Howard
+    affiliation: "Kaikoura Banded Dotterel Project, Kaikoura, New Zealand"
+  - given-names: Ted
+    family-names: Howard
+    affiliation: "Kaikoura Banded Dotterel Project, Kaikoura, New Zealand"
+  - given-names: Tony
+    family-names: Habraken
+    affiliation: "Port Waikato Banded Dotterel Project, Port Waikato, New Zealand"
+  - given-names: Colin F. J.
+    family-names: O'Donnell
+    affiliation: "Department of Conservation, Christchurch, New Zealand"
+  - given-names: Emma M.
+    family-names: Williams
+    affiliation: "Department of Conservation, Christchurch, New Zealand"
+  - given-names: Bart
+    family-names: Kempenaers
+    affiliation: "Department of Ornithology, Max Planck Institute for Biological Intelligence, Seewiesen, Germany"
+keywords:
+  - banded dotterel
+  - Anarhynchus bicinctus
+  - ornamental molt
+  - breeding phenology
+  - reproducible analysis
+  - Bayesian models

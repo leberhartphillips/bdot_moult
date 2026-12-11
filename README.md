@@ -5,14 +5,20 @@
 Luke Eberhart-Hertel, Bashar Jarayseh, Ailsa McGilvary-Howard, Ted Howard,
 Tony Habraken, Colin F. J. O'Donnell, Emma M. Williams, and Bart Kempenaers
 
-This repository contains the commented analysis, data and saved models accompanying
-the *Ornithology* manuscript. Repeated photographs of marked banded dotterels
+This repository contains the commented analysis, data and saved models prepared
+for the initial submission of an *Ornithology* manuscript. The manuscript has not
+been accepted or published. Repeated photographs of marked banded dotterels
 allow us to estimate baseline ornament expression and post-breeding molt midpoint
 together. We compare sex, age class and migratory status, then assess
 breeding–molt associations among and within confidently after-first-year (AFY)
 birds. In this study, adult includes both first-year and AFY birds.
 
 For correspondence, contact Luke Eberhart-Hertel: `luke.eberhart@gmail.com`.
+
+For the planned, version-specific archival citation and the steps for future
+releases, see [CITATION.cff](CITATION.cff) and
+[ZENODO_ARCHIVING.md](ZENODO_ARCHIVING.md). A Zenodo DOI should be cited only
+after the release has been archived and its DOI resolves.
 
 ## Start here
 
